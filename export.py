@@ -1,0 +1,36 @@
+from io import BytesIO
+from openpyxl import Workbook
+from openpyxl.styles import Font,Alignment,PatternFill
+from docx import Document
+from docx.shared import Pt
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+import pandas as pd
+
+def excel(tables):
+ w=Workbook(); w.remove(w.active)
+ for i,(name,df) in enumerate(tables.items()):
+  s=w.create_sheet((str(i+1)+' '+name)[:31].replace('/','-').replace(':','-')); s.sheet_view.rightToLeft=True
+  for j,row in enumerate([list(df.columns)]+df.fillna('').astype(str).values.tolist(),1):
+   for k,v in enumerate(row,1):
+    cell=s.cell(j,k,str(v)); cell.data_type='s'; cell.font=Font(name='Arial',size=11,bold=j==1,color='FFFFFF' if j==1 else '222222'); cell.alignment=Alignment(horizontal='right',vertical='center',wrap_text=True)
+    if j==1: cell.fill=PatternFill('solid',fgColor='B31B1B')
+    if j>1 and str(df.columns[k-1]).lower() in ['url','source','target','broken','broken link','page where found','source url','destination url'] and str(v).startswith(('http://','https://')):
+     cell.hyperlink=str(v); cell.font=Font(name='Arial',color='0563C1',underline='single')
+  s.freeze_panes='A2'; s.auto_filter.ref=s.dimensions
+  for col in s.columns:
+   from openpyxl.utils import get_column_letter
+   s.column_dimensions[get_column_letter(col[0].column)].width=min(65,max(15,max(len(str(c.value or '')) for c in col)+2))
+ if not w.sheetnames: w.create_sheet('Report')
+ b=BytesIO(); w.save(b); return b.getvalue()
+
+def word(tables):
+ d=Document(); style=d.styles['Normal']; style.font.name='Arial'; style.font.size=Pt(11)
+ def rtl(p):
+  p.alignment=2; pp=p._p.get_or_add_pPr(); e=OxmlElement('w:bidi'); pp.append(e)
+ for name,df in tables.items():
+  rtl(d.add_heading(name,1)); t=d.add_table(rows=0,cols=len(df.columns)); t.style='Table Grid'; pr=t._tbl.tblPr; e=OxmlElement('w:bidiVisual'); pr.append(e)
+  for row in [list(df.columns)]+df.fillna('').astype(str).values.tolist():
+   cells=t.add_row().cells
+   for cell,v in zip(cells,row): cell.text=str(v); rtl(cell.paragraphs[0])
+ b=BytesIO(); d.save(b); return b.getvalue()
