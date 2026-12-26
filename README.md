@@ -57,7 +57,7 @@ SEO Data Studio is a local, project-based workspace for managing the SEO analysi
 - Crawl status and history access
 
 ### Data Import and Management
-- ورود CSV، Excel، JSON و TXT با نگاشت ستون‌ها
+- Import CSV, Excel, JSON, and TXT with column mapping
 - Store snapshots for periodic comparisons
 - Project-based data separation
 - Database backups
