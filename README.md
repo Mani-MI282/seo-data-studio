@@ -1,50 +1,127 @@
+<div align="center">
+
+<img src="docs/assets/seo-data-studio.svg" alt="SEO Data Studio — SEO Intelligence Platform" width="100%">
+
 # SEO Data Studio
 
-**SEO Intelligence & Analytics Platform**
+**پلتفرم یکپارچه تحلیل داده، خزش و مدیریت عملیات سئو**
 
-نرم‌افزار حرفه‌ای تحلیل داده سئو، مدیریت پروژه، ورود داده، قوانین و گزارش — با رابط فارسی راست‌چین.
+محیط فارسی و راست‌چین برای تبدیل داده‌های سئو به تحلیل، گزارش و اقدام اجرایی.
 
-## نسخه فعلی: فاز ۱ (رابط حرفه‌ای)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
+![SQLite](https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite&logoColor=white)
+![Docker](https://img.shields.io/badge/Deployment-Docker-2496ED?logo=docker&logoColor=white)
+![Redis](https://img.shields.io/badge/Queue-Redis%20optional-DC382D?logo=redis&logoColor=white)
+![RTL](https://img.shields.io/badge/Language-Persian%20%2F%20RTL-8B5CF6)
 
-- تم روشن / تاریک، فونت Vazirmatn، کارت‌ها و هدر یکپارچه
-- منوی گروه‌بندی‌شده (فضای کاری · تحلیل · عملیات)
-- داشبورد با متریک‌های واقعی از دیتابیس پروژه
-- حفظ کامل امکانات هسته قبلی: ورود داده، تحلیل، مقایسه، قوانین، پرونده URL، تسک، گزارش، بکاپ
+[شروع سریع](#شروع-سریع) · [امکانات](#امکانات-محصول) · [معماری](#معماری) · [نقشه راه](docs/ROADMAP.md)
 
-جزئیات نقشه راه: [`docs/ROADMAP.md`](docs/ROADMAP.md)
+</div>
 
 ---
 
-## اجرا با Docker (پیشنهادی — ویندوز / Docker Desktop / Kiri)
+## معرفی
 
-1. Docker Desktop را روشن کنید.
-2. در پوشه پروژه (جایی که `compose.yml` است):
+SEO Data Studio یک ابزار محلی و پروژه‌محور برای مدیریت چرخه تحلیل سئو است؛ از ورود فایل و خزش سایت تا تحلیل، امتیاز سلامت، مدیریت وظایف و تهیه گزارش مدیریتی. رابط کاربری با Streamlit و طراحی فارسی RTL ساخته شده و تم روشن و تیره دارد.
+
+## فناوری‌های استفاده‌شده
+
+| فناوری | نقش در پروژه |
+| --- | --- |
+| Python 3.12 | هسته پردازش و منطق برنامه |
+| Streamlit | رابط گرافیکی و داشبورد |
+| pandas | پردازش و تحلیل داده‌های جدولی |
+| SQLite | ذخیره پروژه‌ها و داده‌ها |
+| BeautifulSoup / lxml | پردازش HTML و استخراج داده |
+| requests | ارتباط HTTP |
+| openpyxl / xlrd | خواندن و پردازش Excel |
+| python-docx | خروجی Word |
+| Redis | صف اختیاری خزش |
+| Docker Compose | اجرای محیط یکپارچه |
+| pytest | تست خودکار |
+| Playwright | گزینه اختیاری برای رندر مرورگر |
+
+## معماری
+
+```mermaid
+flowchart TD
+    U["کاربر / داشبورد فارسی"] --> UI["Streamlit UI"]
+    UI --> P["مدیریت پروژه"]
+    P --> I["ورود داده و Snapshot"]
+    P --> C["Crawler / Worker"]
+    C --> Q["صف محلی یا Redis"]
+    C --> I
+    I --> DB[("SQLite")]
+    DB --> A["تحلیل و امتیاز سلامت"]
+    A --> W["قوانین، وظایف و مقایسه"]
+    A --> R["گزارش و بسته RAG"]
+    W --> R
+    R --> E["Excel / Word / CSV"]
+```
+
+## امکانات محصول
+
+### فضای کاری و رابط کاربری
+- داشبورد پروژه‌محور با کارت‌های آماری مبتنی بر داده
+- منوی گروه‌بندی‌شده، هدر، تم روشن و تیره و رابط فارسی راست‌چین
+- انتخاب پروژه، جست‌وجوی سراسری و اعلان‌های درون برنامه
+- نمایش وضعیت عملیات خزش و دسترسی به تاریخچه
+
+### ورود و مدیریت داده
+- ورود CSV، Excel، JSON و TXT با نگاشت ستون‌ها
+- نگهداری Snapshot برای مقایسه دوره‌ای
+- جداسازی داده‌ها بر اساس پروژه
+- پشتیبان‌گیری از پایگاه داده
+
+### خزش سایت
+- خزش در پس‌زمینه با Worker
+- صف محلی یا Redis اختیاری
+- تنظیم محدودیت صفحات، عمق، تأخیر و دامنه
+- پشتیبانی از Sitemap و robots.txt
+- وضعیت و پیشرفت Job، زمان‌بندی و اعلان
+
+### تحلیل سئو
+- تحلیل داده‌های GSC، GA4، خزش، لینک شکسته و بک‌لینک
+- خلاصه گراف لینک داخلی و شناسایی اهداف و منابع مهم
+- امتیاز سلامت سئو با پوشش داده و وضعیت «قابل ارزیابی نیست»
+- مقایسه Snapshotها و پرونده URL
+- موتور قوانین و شبیه‌ساز CTR
+
+### عملیات و گزارش
+- وظایف، یادداشت‌ها، بریف‌ها، آزمایش‌ها و بانک دانش
+- گزارش‌های Excel، Word و CSV
+- بسته‌های RAG و بازیابی محلی مبتنی بر Hash؛ گزینه Embedding با کلید کاربر
+- اعلان و زمان‌بندی عملیات
+
+## شروع سریع
+
+### Docker (پیشنهادی)
+
+Docker Desktop را اجرا کنید. در پوشه پروژه:
 
 ```powershell
 docker compose up --build -d
 ```
 
-3. مرورگر: [http://localhost:8502](http://localhost:8502)
+سپس [http://localhost:8502](http://localhost:8502) را باز کنید.
 
 ```powershell
 docker compose logs -f studio
 docker compose down
 ```
 
-- `down` داده را نگه می‌دارد (Volume `studio_data`).
-- از `down -v` فقط وقتی قصد حذف کامل داده را دارید استفاده کنید.
-- پورت فقط روی `127.0.0.1:8502` منتشر می‌شود.
+داده‌ها در Volume با نام `studio_data` نگهداری می‌شوند. دستور `down` معمولی داده را حذف نمی‌کند؛ از `down -v` بدون پشتیبان استفاده نکنید.
 
-### به‌روزرسانی از Git
+### Redis اختیاری
 
 ```powershell
-git pull
-docker compose up --build -d
+docker compose --profile with-redis up --build -d
 ```
 
-## اجرا بدون Docker
+برای استفاده از صف Redis، متغیر `REDIS_URL` را در محیط اجرا مطابق تنظیمات پروژه مقداردهی کنید؛ فعال‌کردن پروفایل به‌تنهایی به معنی فعال شدن صف نیست.
 
-Python 3.12:
+### اجرا بدون Docker
 
 ```powershell
 py -3.12 -m venv .venv
@@ -52,43 +129,40 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m streamlit run app.py --server.port 8502
 ```
 
-## ساختار
+### به‌روزرسانی
 
+```powershell
+git pull
+docker compose up --build -d
 ```
+
+## ساختار پروژه
+
+```text
 seo-data-studio/
-├── app.py              # رابط Streamlit (فاز ۱)
-├── db.py               # SQLite و لایه داده
-├── ingest.py           # خواندن فایل و نگاشت ستون
-├── analyze.py          # تحلیل GSC / crawl / broken / ...
-├── export.py           # Excel / Word / CSV
-├── ui/                 # تم، منو، هدر، کارت (فاز ۱)
-│   ├── theme.py
-│   ├── nav.py
-│   └── layout.py
-├── docs/ROADMAP.md
-├── tests/
+├── app.py                 # رابط و مسیریابی Streamlit
+├── db.py                  # پایگاه داده و پروژه‌ها
+├── ingest.py              # ورود داده
+├── analyze.py             # تحلیل داده
+├── scoring.py             # امتیاز سلامت
+├── link_graph.py          # خلاصه گراف لینک
+├── compare_crawl.py       # مقایسه خزش
+├── filters_tasks.py       # فیلترها و وظایف
+├── export.py              # خروجی گزارش
+├── rag_export.py          # خروجی بسته RAG
+├── rag_retrieve.py        # بازیابی دانش
+├── rag_vector.py          # بردارها
+├── notifications.py       # اعلان‌ها
+├── notify_channels.py     # کانال‌های اعلان
+├── scheduler.py           # زمان‌بندی
+├── crawler/               # موتور خزش و Worker
+├── ui/                    # تم، چیدمان و ناوبری
+├── docs/                  # مستندات و تصاویر SVG
+├── tests/                 # تست‌ها
 ├── Dockerfile
 ├── compose.yml
 └── requirements.txt
 ```
-
-داده در `data/studio.sqlite3` (داخل Volume در Docker) ذخیره می‌شود و وارد Git نمی‌شود.
-
-## امکانات فعال
-
-| بخش | توضیح |
-|-----|--------|
-| پروژه‌ها | ایجاد و انتخاب؛ داده‌ها جدا |
-| ورود داده | CSV / Excel / JSON / TXT + نگاشت ستون |
-| تحلیل | GSC، خزش، لینک شکسته، بک‌لینک، GA4، لینک |
-| مقایسه Snapshot | کلید مشترک؛ بدون ادعای رفع خودکار |
-| موتور قوانین | شرط تک‌ستونه ذخیره‌شده |
-| پرونده URL | جست‌وجوی URL در Snapshotها + یادداشت |
-| وظایف / بریف / آزمایش / دانش | فرم ثبت + تغییر وضعیت |
-| شبیه‌ساز CTR | سناریوهای رشد |
-| گزارش | Excel راست‌چین، Word، CSV |
-| بکاپ | دانلود فایل SQLite |
-| خزشگر | اسکلت UI (موتور در فاز ۴) |
 
 ## تست
 
@@ -96,26 +170,27 @@ seo-data-studio/
 docker compose run --rm studio pytest -q
 ```
 
-یا محلی:
+یا در محیط مجازی:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-## محدودیت‌های فاز ۱
+## داده و نگهداری
 
-- خزش زنده هنوز پیاده نشده (فقط اسکلت صفحه).
-- ویرایش/حذف پروژه، Hash فایل، الگوی نگاشت پایدار، جدول پیشرفته — فازهای ۲–۳.
-- امتیاز سلامت، Kanban، گزارش PDF مدیریتی، Playwright — فازهای بعدی طبق Roadmap.
-- برای استفاده چندکاربره روی شبکه عمومی، احراز هویت لازم است؛ فعلاً فقط localhost.
+- مسیر داده در محیط محلی: `data/`؛ پایگاه داده اصلی `data/studio.sqlite3`.
+- در Docker، داده‌ها در Volume پروژه ذخیره می‌شوند.
+- پیش از تغییر نسخه از داده‌ها پشتیبان تهیه کنید.
+- اجرای پیش‌فرض روی localhost است؛ برای انتشار عمومی به احراز هویت و بررسی تنظیمات استقرار نیاز است.
 
-## امنیت
+## نقشه راه
 
-- `.env`، دیتابیس، و secrets وارد Git نمی‌شوند (`.gitignore`).
-- ریپازیتوری را Private نگه دارید.
-- پشتیبان SQLite شامل همه پروژه‌هاست؛ با احتیاط جابه‌جا کنید.
+برای وضعیت تفصیلی و برنامه توسعه به [docs/ROADMAP.md](docs/ROADMAP.md) مراجعه کنید. قابلیت‌های پیشرفته مانند داشبورد قابل جابه‌جایی، گزارش PDF و توسعه بیشتر موتور قوانین در مسیر توسعه قرار دارند؛ وجود ماژول به معنی تکمیل همه قابلیت‌های آن نیست.
 
-## ریپازیتوری
+---
 
-https://github.com/Mani-MI282/seo-data-studio  
-شاخه اصلی: `main`
+<div align="center">
+
+**SEO Data Studio** · Python · Streamlit · Docker
+
+</div>
