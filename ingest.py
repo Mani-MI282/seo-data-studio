@@ -1,7 +1,12 @@
-import pandas as pd, re, json
+import hashlib
+import json
+import re
 from io import BytesIO
 from urllib.parse import urlsplit
-ALIASES={
+
+import pandas as pd
+
+ALIASES = {
 'url':['url','page','pages','address','landing page','landing page + query string','صفحه','آدرس'],
 'query':['query','queries','keyword','keywords','top queries','کلمه کلیدی'],
 'clicks':['clicks','click','کلیک'], 'impressions':['impressions','impression','ایمپرشن'],
@@ -36,7 +41,35 @@ def normalize(df,mapping):
 def num(s):
  return pd.to_numeric(s.astype(str).str.translate(str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩','01234567890123456789')).str.replace(',','',regex=False).str.replace('%','',regex=False),errors='coerce')
 def clean(df):
- d=df.copy()
- for c in d.select_dtypes(include=['object','string']).columns:
-  d[c]=d[c].astype(str).str.strip().str.replace('ي','ی',regex=False).str.replace('ك','ک',regex=False)
- return d
+    d = df.copy()
+    for c in d.select_dtypes(include=["object", "string"]).columns:
+        d[c] = (
+            d[c]
+            .astype(str)
+            .str.strip()
+            .str.replace("ي", "ی", regex=False)
+            .str.replace("ك", "ک", regex=False)
+        )
+    return d
+
+
+def file_hash(data: bytes) -> str:
+    """SHA-256 of file bytes for duplicate detection."""
+    return hashlib.sha256(data).hexdigest()
+
+
+def find_duplicate_snapshot(project_id: int, digest: str, query_fn) -> dict | None:
+    """
+    Return an existing snapshot row if the same content hash was already stored
+    for this project. Hash is stored in filename field as 'name#sha256:HEX' when available.
+    """
+    marker = f"#sha256:{digest}"
+    rows = query_fn(
+        "SELECT id,name,kind,created,filename FROM snapshots WHERE project=? ORDER BY id DESC",
+        (project_id,),
+    )
+    for r in rows:
+        fn = r.get("filename") or ""
+        if marker in fn or fn.endswith(digest):
+            return r
+    return None

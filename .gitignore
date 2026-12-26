@@ -8,3 +8,4 @@ __pycache__/
 *.sqlite
 *.sqlite3
 .streamlit/secrets.toml
+data/notify_settings.json

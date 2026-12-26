@@ -5,6 +5,19 @@ services:
       - "127.0.0.1:8502:8502"
     volumes:
       - studio_data:/app/data
+    environment:
+      - REDIS_URL=${REDIS_URL:-}
     restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    profiles:
+      - with-redis
+
 volumes:
   studio_data:
+  redis_data:
