@@ -44,21 +44,9 @@ SEO Data Studio یک ابزار محلی و پروژه‌محور برای مد�
 
 ## معماری
 
-```mermaid
-flowchart TD
-    U["کاربر / داشبورد فارسی"] --> UI["Streamlit UI"]
-    UI --> P["مدیریت پروژه"]
-    P --> I["ورود داده و Snapshot"]
-    P --> C["Crawler / Worker"]
-    C --> Q["صف محلی یا Redis"]
-    C --> I
-    I --> DB[("SQLite")]
-    DB --> A["تحلیل و امتیاز سلامت"]
-    A --> W["قوانین، وظایف و مقایسه"]
-    A --> R["گزارش و بسته RAG"]
-    W --> R
-    R --> E["Excel / Word / CSV"]
-```
+<div align="center">
+<img src="docs/assets/architecture.svg" alt="SEO Data Studio architecture: UI, crawler, database, analysis and reports" width="100%">
+</div>
 
 ## امکانات محصول
 
