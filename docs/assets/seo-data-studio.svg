@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="SEO Data Studio">
+<defs><linearGradient id="bg"><stop stop-color="#09090f"/><stop offset="1" stop-color="#241343"/></linearGradient><linearGradient id="a"><stop stop-color="#8b5cf6"/><stop offset="1" stop-color="#38bdf8"/></linearGradient><pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#a78bfa" opacity=".12"/></pattern></defs>
+<rect width="1200" height="300" rx="22" fill="url(#bg)"/><rect width="1200" height="300" rx="22" fill="url(#grid)"/>
+<g fill="none" stroke="url(#a)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M790 230 L855 176 L912 197 L982 106 L1030 139 L1120 55"/><path d="M1098 55h22v22"/><path d="M790 245h330" opacity=".5"/></g>
+<g fill="#a78bfa"><circle cx="855" cy="176" r="6"/><circle cx="912" cy="197" r="6"/><circle cx="982" cy="106" r="6"/></g>
+<rect x="64" y="58" width="54" height="54" rx="14" fill="url(#a)"/><path d="M78 95l10-15 9 8 10-17" stroke="white" fill="none" stroke-width="4" stroke-linecap="round"/>
+<text x="64" y="181" font-family="Arial,sans-serif" font-weight="700" font-size="58" fill="#f8fafc">SEO Data Studio</text>
+<text x="67" y="224" font-family="Arial,sans-serif" font-size="23" letter-spacing="3" fill="#c4b5fd">SEO INTELLIGENCE · ANALYTICS · CRAWLING</text></svg>
