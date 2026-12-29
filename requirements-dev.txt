@@ -1,0 +1,18 @@
+# Development / CI — install: pip install -r requirements.txt -r requirements-dev.txt
+-r requirements.txt
+
+pytest>=8,<9
+pytest-cov>=6,<7
+hypothesis>=6.115,<7
+ruff>=0.8,<1
+black>=24.10,<26
+mypy>=1.13,<2
+pre-commit>=4.0,<5
+coverage>=7.6,<8
+
+# Optional browser automation (heavy; install when needed)
+# playwright>=1.48,<2
+
+# Optional ORM/migrations path (not required for current sqlite helpers)
+SQLAlchemy>=2.0,<3
+alembic>=1.14,<2

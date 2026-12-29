@@ -25,6 +25,15 @@ import rag_vector
 import notifications
 import notify_channels
 import scheduler
+import system_health
+import tickets
+import deploy_checklist
+import url_migration
+import report_brief
+import money_map
+import war_log
+import decisions
+import frog_import
 from ui.layout import (
     action_row,
     empty_state,
@@ -293,17 +302,8 @@ if nav == "dashboard":
             except Exception:
                 pass
     if health and health.get("score") is not None:
-        st.markdown(
-            f"""
-            <div class="sds-card">
-              <div class="sds-card-title">امتیاز سلامت سئو (از آخرین خزش)</div>
-              <div class="sds-card-value primary">{health['score']} / 100</div>
-              <div class="sds-card-hint">{health['label']} · پوشش وزن: {health.get('coverage')}٪</div>
-              <div class="sds-progress"><span style="width:{health['score']}%"></span></div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+        st.metric("امتیاز سلامت سئو", f"{health['score']} / 100", delta=str(health.get("label") or ""))
+        st.progress(min(100, float(health["score"])) / 100.0)
         with st.expander("جزئیات امتیاز و کسری‌ها"):
             st.caption(health.get("formula", ""))
             for name, sec in (health.get("sections") or {}).items():
@@ -338,6 +338,38 @@ if nav == "dashboard":
             st.session_state["nav"] = "reports"
             st.rerun()
 
+    # Weekly decision + war log
+    page_title("برنامه هفته")
+    _pdf = None
+    for s in snaps:
+        if s.get("kind") == "crawl":
+            try:
+                _pdf = db.load_snapshot(s["id"])
+                break
+            except Exception:
+                pass
+    plan = decisions.build_weekly_plan(_pdf, open_tasks=n_tasks)
+    st.write("**باید انجام شود**")
+    for x in plan.get("must") or []:
+        st.write(f"- {x}")
+    st.write("**اگر وقت بود**")
+    for x in plan.get("maybe") or []:
+        st.write(f"- {x}")
+    st.write("**عمداً نه**")
+    for x in plan.get("skip") or []:
+        st.write(f"- {x}")
+    with st.expander("War Log"):
+        for e in war_log.list_entries(db.records, project_id)[:10]:
+            st.caption(e.get("created", ""))
+            st.write(f"**{e.get('title','')}** — {e.get('body','')}")
+        with st.form("war_log_form"):
+            wt = st.text_input("عنوان رخداد")
+            wb = st.text_area("شرح")
+            if st.form_submit_button("ثبت در War Log") and wt.strip():
+                war_log.add_entry(project_id, wt.strip(), wb.strip(), db.add_record)
+                st.rerun()
+
+
     col_a, col_b = st.columns([2, 1])
     with col_a:
         page_title("آخرین ورودی‌های داده", "Snapshotهای ذخیره‌شده در این پروژه")
@@ -347,25 +379,10 @@ if nav == "dashboard":
             empty_state("هنوز فایلی وارد نشده. از «مرکز ورود داده» شروع کنید یا داده نمونه اضافه کنید.")
     with col_b:
         page_title("دسترسی سریع")
-        st.markdown(
-            f"""
-            <div class="sds-card">
-              <div class="sds-card-title">پروژه فعال</div>
-              <div style="font-weight:600;">{project['name']}</div>
-              <div class="sds-card-hint sds-ltr">{project.get('domain') or '—'}</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        st.markdown(
-            f"""
-            <div class="sds-card">
-              <div class="sds-card-title">قوانین / یادداشت‌ها</div>
-              <div class="sds-card-value">{n_rules} / {n_notes}</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+        st.write("**پروژه فعال**")
+        st.write(project["name"])
+        st.caption(project.get("domain") or "—")
+        st.metric("قوانین / یادداشت‌ها", f"{n_rules} / {n_notes}")
         if st.button("افزودن داده نمونه (Demo)", use_container_width=True):
             demo = pd.DataFrame(
                 {
@@ -406,54 +423,67 @@ elif nav == "projects":
 elif nav == "ingest":
     render_header("مرکز ورود داده", "CSV · Excel · JSON · TXT — پردازش مرحله‌ای با بازخورد زنده", "ایجکس‌مانند")
 
-    # Step indicator (visual only)
-    st.markdown(
-        """
-        <div class="sds-card" style="padding:14px 18px;">
-          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
-            <div style="font-size:0.85rem;"><b>۱</b> انتخاب فایل</div>
-            <div style="color:#94A3B8;">→</div>
-            <div style="font-size:0.85rem;"><b>۲</b> تشخیص و پیش‌نمایش</div>
-            <div style="color:#94A3B8;">→</div>
-            <div style="font-size:0.85rem;"><b>۳</b> نگاشت ستون‌ها</div>
-            <div style="color:#94A3B8;">→</div>
-            <div style="font-size:0.85rem;"><b>۴</b> اعتبارسنجی و ثبت</div>
-          </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    kinds = ["gsc", "ga4", "crawl", "broken", "backlinks", "links", "other"]
+    st.caption("مراحل: ۱ انتخاب فایل → ۲ پیش‌نمایش → ۳ نگاشت → ۴ ثبت")
+    kinds = ["screaming_frog", "gsc", "ga4", "crawl", "broken", "backlinks", "links", "other"]
     c_kind, c_multi = st.columns([2, 1])
     with c_kind:
         kind = st.selectbox("نوع داده / منبع", kinds, help="نوع گزارش برای تحلیل بعدی")
     with c_multi:
         st.caption("چند فایل هم‌زمان پشتیبانی می‌شود")
 
+    st.info(
+        "خروجی Screaming Frog باید **CSV یا Excel** باشد — نه فایل پروژه `.dbseospider`.\n\n"
+        "در Frog: Bulk Export → Internal → HTML  (یا File → Export) و فایل CSV را اینجا بگذارید."
+    )
     files = st.file_uploader(
-        "فایل‌ها را بکشید و رها کنید یا انتخاب کنید",
+        "فایل CSV / Excel / JSON / TXT",
         type=["csv", "xlsx", "xls", "txt", "json"],
         accept_multiple_files=True,
         key="ingest_uploader",
     )
+    st.caption("فرمت‌های پروژه Frog مثل dbseospider / seospider پشتیبانی نمی‌شوند.")
 
     if not files:
-        empty_state("هنوز فایلی انتخاب نشده. فایل را آپلود کنید تا پیش‌نمایش و نگاشت نمایش داده شود.")
+        empty_state(
+            "فایلی انتخاب نشده",
+            "از Screaming Frog خروجی CSV بگیرید، نوع را screaming_frog بگذارید، بعد آپلود کنید",
+        )
     else:
+        if "ingest_saved_hashes" not in st.session_state:
+            st.session_state["ingest_saved_hashes"] = set()
         for i, f in enumerate(files):
             with st.container(border=True):
+                ext = f.name.lower().rsplit(".", 1)[-1] if "." in f.name else ""
+                if ext in ("dbseospider", "seospider", "spider"):
+                    st.error(
+                        "این فایل پروژه Screaming Frog است. از Bulk Export خروجی CSV/Excel بگیرید."
+                    )
+                    continue
                 st.markdown(f"**📄 {f.name}** · {len(f.getvalue()):,} بایت")
                 digest = ingest.file_hash(f.getvalue())
                 st.caption(f"SHA-256: `{digest[:16]}…`")
+
+                # Already saved in this browser session → stop the loop
+                if digest in st.session_state["ingest_saved_hashes"]:
+                    st.success(
+                        "این فایل در این نشست ثبت شد. "
+                        "برای import جدید، فایل را از باکس حذف کنید یا فایل دیگری انتخاب کنید."
+                    )
+                    continue
 
                 dup = ingest.find_duplicate_snapshot(project_id, digest, db.query)
                 if dup:
                     st.warning(
                         f"این محتوا قبلاً در Snapshot #{dup['id']} "
-                        f"({dup['name']} · {dup['created']}) ثبت شده. "
-                        "در صورت نیاز می‌توانید دوباره ذخیره کنید."
+                        f"({dup['name']} · {dup['created']}) ثبت شده."
                     )
+                    force = st.checkbox(
+                        "می‌خواهم دوباره ثبت کنم (نسخه جدید)",
+                        key=f"force_dup_{digest[:12]}",
+                    )
+                    if not force:
+                        st.caption("بدون تیک «ثبت دوباره»، پردازش کامل تکرار نمی‌شود.")
+                        continue
 
                 progress = st.progress(0, text="در انتظار پردازش…")
                 status_box = st.empty()
@@ -492,6 +522,11 @@ elif nav == "ingest":
                     progress.progress(70, text="نرمال‌سازی…")
 
                     work = ingest.clean(raw) if do_clean else raw
+                    if kind == "screaming_frog" or frog_import.is_frog_headers(work.columns):
+                        work = frog_import.normalize_frog(work)
+                        st.caption("پروفایل Screaming Frog اعمال شد")
+                        # identity mapping for already-normalized cols
+                        mapping = {c: c for c in work.columns}
                     d = ingest.normalize(work, mapping)
                     if not len(d.columns):
                         progress.progress(100, text="نگاشت ناقص")
@@ -522,9 +557,12 @@ elif nav == "ingest":
                                 label=f"ذخیره شد — Snapshot #{sid}",
                                 state="complete",
                             )
+                        st.session_state["ingest_saved_hashes"].add(digest)
                         progress.progress(100, text="تمام")
-                        st.balloons()
-                        st.success(f"Snapshot #{sid} برای پروژه «{project['name']}» ثبت شد.")
+                        st.success(
+                            f"Snapshot #{sid} ذخیره شد. "
+                            "فایل را از آپلودر بردارید تا پیام تکرار نیاید."
+                        )
                         st.rerun()
                     else:
                         progress.progress(100, text="منتظر تأیید شما برای ثبت")
@@ -742,17 +780,7 @@ elif nav == "crawler":
             # health mini
             h = scoring.score_from_crawl(pages_df)
             if h.get("score") is not None:
-                st.markdown(
-                    f"""
-                    <div class="sds-card">
-                      <div class="sds-card-title">امتیاز سلامت این خزش</div>
-                      <div class="sds-card-value primary">{h['score']} / 100</div>
-                      <div class="sds-card-hint">{h['label']}</div>
-                      <div class="sds-progress"><span style="width:{h['score']}%"></span></div>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
+                st.metric("امتیاز سلامت این خزش", f"{h['score']} / 100", delta=h.get("label"))
 
         elif status == "cancelled":
             st.warning("خزش لغو شد.")
@@ -1020,6 +1048,15 @@ elif nav == "rules":
 # ===========================================================================
 elif nav == "url_dossier":
     render_header("پرونده URL", "همه داده‌های مرتبط با یک آدرس", "فعال")
+    with st.expander("Money Map — ارزش URL"):
+        mu = st.text_input("URL برچسب", key="mm_url")
+        mt = st.selectbox("برچسب", ["money", "support", "dead", "risk"], format_func=lambda x: money_map.LABELS.get(x, x), key="mm_tag")
+        if st.button("ثبت برچسب") and mu.strip():
+            money_map.set_tag(project_id, mu.strip(), mt, db.add_record)
+            st.success("ثبت شد")
+        tags = money_map.as_dict(db.records, project_id)
+        if tags:
+            st.dataframe(pd.DataFrame([{"url": k, "tag": v} for k, v in list(tags.items())[:50]]), use_container_width=True, hide_index=True)
     url = st.text_input("URL دقیق صفحه")
     found = False
     if url:
@@ -1350,61 +1387,99 @@ elif nav == "settings":
     st.write(("✅ " if rs["enabled"] else "ℹ️ ") + rs["detail"])
     st.caption("برای Redis: docker compose --profile with-redis up -d و REDIS_URL=redis://redis:6379/0")
 
-    st.markdown("### اعلان تلگرام و ایمیل")
+    st.markdown("### ایمیل ساده")
+    st.caption("فقط ایمیل خودت + رمز اپلیکیشن. برای جیمیل از App Password استفاده کن.")
     ns = notify_channels.load_settings()
     with st.form("notify_settings_form"):
-        st.caption("توکن و رمز در data/notify_settings.json ذخیره می‌شود — وارد Git نکنید.")
-        tg_token = st.text_input("Telegram Bot Token", value=ns.get("telegram_bot_token", ""), type="password")
-        tg_chat = st.text_input("Telegram Chat ID (پی‌وی)", value=str(ns.get("telegram_chat_id", "")))
-        en_tg = st.checkbox("ارسال تلگرام فعال", value=bool(ns.get("enable_telegram", True)))
-        st.markdown("---")
-        smtp_host = st.text_input("SMTP Host", value=ns.get("smtp_host", ""))
-        smtp_port = st.number_input("SMTP Port", 1, 65535, int(ns.get("smtp_port") or 587))
-        smtp_user = st.text_input("SMTP User", value=ns.get("smtp_user", ""))
-        smtp_pass = st.text_input("SMTP Password", value=ns.get("smtp_password", ""), type="password")
-        smtp_from = st.text_input("From", value=ns.get("smtp_from", ""))
-        smtp_to = st.text_input("To", value=ns.get("smtp_to", ""))
-        en_mail = st.checkbox("ارسال ایمیل فعال", value=bool(ns.get("enable_email", True)))
-        save_n = st.form_submit_button("ذخیره تنظیمات اعلان")
-        test_n = st.form_submit_button("ارسال پیام آزمایشی")
-    if save_n:
-        notify_channels.save_settings({
-            "telegram_bot_token": tg_token,
-            "telegram_chat_id": tg_chat,
-            "enable_telegram": en_tg,
-            "smtp_host": smtp_host,
-            "smtp_port": int(smtp_port),
-            "smtp_user": smtp_user,
-            "smtp_password": smtp_pass,
-            "smtp_from": smtp_from,
-            "smtp_to": smtp_to,
+        my_email = st.text_input("ایمیل شما (فرستنده و گیرنده)", value=ns.get("smtp_to") or ns.get("smtp_user") or "")
+        provider = st.selectbox("سرویس", ["Gmail", "Outlook", "Yahoo", "سایر"], index=0)
+        app_pass = st.text_input("رمز / App Password", value="", type="password", help="رمز عادی جیمیل معمولاً کار نمی‌کند؛ App Password لازم است")
+        en_mail = st.checkbox("ارسال ایمیل بعد از خزش فعال", value=bool(ns.get("enable_email", True)))
+        save_n = st.form_submit_button("ذخیره")
+        test_n = st.form_submit_button("بفرست تست")
+    presets = {
+        "Gmail": ("smtp.gmail.com", 587),
+        "Outlook": ("smtp.office365.com", 587),
+        "Yahoo": ("smtp.mail.yahoo.com", 587),
+        "سایر": (ns.get("smtp_host") or "smtp.gmail.com", int(ns.get("smtp_port") or 587)),
+    }
+    host, port = presets.get(provider, ("smtp.gmail.com", 587))
+    if save_n or test_n:
+        payload = {
+            "enable_telegram": False,
             "enable_email": en_mail,
-        })
-        st.success("ذخیره شد")
-    if test_n:
-        notify_channels.save_settings({
-            "telegram_bot_token": tg_token,
-            "telegram_chat_id": tg_chat,
-            "enable_telegram": en_tg,
-            "smtp_host": smtp_host,
-            "smtp_port": int(smtp_port),
-            "smtp_user": smtp_user,
-            "smtp_password": smtp_pass or ns.get("smtp_password", ""),
-            "smtp_from": smtp_from,
-            "smtp_to": smtp_to,
-            "enable_email": en_mail,
-        })
-        tr = notify_channels.send_telegram("تست SEO Data Studio — اعلان فعال است.")
-        er = notify_channels.send_email(
-            subject="تست SEO Data Studio",
-            title="پیام آزمایشی",
-            intro="اگر این ایمیل را می‌بینید، SMTP درست تنظیم شده است.",
-            rows=[("پروژه", project.get("name") or ""), ("وضعیت", "OK")],
-        )
-        st.write("Telegram:", tr)
-        st.write("Email:", er)
+            "smtp_host": host,
+            "smtp_port": int(port),
+            "smtp_user": my_email.strip(),
+            "smtp_from": my_email.strip(),
+            "smtp_to": my_email.strip(),
+            "smtp_use_tls": True,
+        }
+        if app_pass.strip():
+            payload["smtp_password"] = app_pass.strip()
+        elif ns.get("smtp_password"):
+            payload["smtp_password"] = ns.get("smtp_password")
+        notify_channels.save_settings(payload)
+        if save_n:
+            st.success("ذخیره شد")
+        if test_n:
+            er = notify_channels.send_email(
+                subject="تست SEO Data Studio",
+                title="ایمیل آزمایشی",
+                intro="اگر این را می‌بینی، ارسال ایمیل درست کار می‌کند.",
+                rows=[("ایمیل", my_email), ("سرویس", provider)],
+            )
+            st.write(er)
+            if not er.get("ok"):
+                st.warning("اگر Gmail است: حساب Google → Security → App passwords")
+
+    st.markdown("### سلامت سیستم")
+
+    st.dataframe(pd.DataFrame(system_health.check(db.DATA)), use_container_width=True, hide_index=True)
+
+    st.markdown("### چک‌لیست Deploy")
+    checks = {}
+    for item in deploy_checklist.DEFAULT_ITEMS:
+        checks[item["id"]] = st.checkbox(item["label"], key=f"dep_{item['id']}")
+    sc = deploy_checklist.score(checks)
+    st.metric("آمادگی Deploy", f"{sc['percent']}%")
+
+    st.markdown("### نقشه انتقال URL")
+    with st.form("mig_form"):
+        s_url = st.text_input("از URL")
+        t_url = st.text_input("به URL")
+        code = st.number_input("کد", 301, 308, 301)
+        st_status = st.selectbox("وضعیت", url_migration.STATUSES)
+        if st.form_submit_button("ثبت ردیف") and s_url.strip() and t_url.strip():
+            db.add_record(project_id, "url_migration", url_migration.make_row(s_url.strip(), t_url.strip(), int(code), st_status))
+            st.rerun()
+    migs = db.records(project_id, "url_migration")
+    if migs:
+        st.dataframe(pd.DataFrame(migs)[["source","target","code","status"]], use_container_width=True, hide_index=True)
+        st.caption(str(url_migration.progress(migs)))
+
+    st.markdown("### گزارش ۱۵ دقیقه‌ای / تیکت دولوپر")
+    has_crawl = any(s.get("kind")=="crawl" for s in snaps)
+    open_tasks = len(db.records(project_id, "task"))
+    has_war = bool(db.records(project_id, "war_log"))
+    rd = report_brief.readiness(has_crawl, open_tasks, has_war)
+    st.write(rd)
+    if st.button("ساخت متن گزارش ۱۵ دقیقه‌ای"):
+        plan = decisions.build_weekly_plan(None, open_tasks)
+        wars = [f"{w.get('title')}: {w.get('body')}" for w in db.records(project_id, "war_log")[:5]]
+        md = report_brief.brief_markdown(project.get("name") or "", None, plan.get("must") or [], wars)
+        st.code(md)
+        st.download_button("دانلود brief.md", md.encode("utf-8"), "brief.md")
+    # sample tickets from open tasks
+    tlist = []
+    for t in db.records(project_id, "task")[:20]:
+        tlist.append(tickets.ticket_from_row(t.get("url") or "", t.get("title") or "seo-task", t.get("priority") or "بالا"))
+    if tlist and st.button("دانلود تیکت‌های دولوپر (Markdown)"):
+        st.download_button("tickets.md", tickets.to_markdown(tlist).encode("utf-8"), "tickets.md", key="dl_tix")
+
 
     st.markdown("### زمان‌بندی خزش")
+
 
 
     _dom = (project.get("domain") or "").strip()

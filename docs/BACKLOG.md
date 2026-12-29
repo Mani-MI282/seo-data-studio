@@ -27,3 +27,14 @@
 
 - [x] بازیابی متنی RAG روی chunks.jsonl (بدون embedding)
 - [x] پرسش روی داده پروژه + context برای LLM اختیاری
+# BACKLOG v10
+- [x] UI native بدون HTML خام
+- [x] ایمیل‌فقط + آستانه
+- [x] post-crawl tasks/RAG/report/war_log
+- [x] Frog import profile
+- [x] برنامه هفته + war log
+- [x] money map
+- [x] system health
+- [ ] Conflict Radar کامل
+- [ ] Dev Ticket Pack کامل
+- [ ] اتاق مشتری

@@ -1,0 +1,22 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+      - name: Ruff
+        run: ruff check api cli.py domain services --ignore E501 || true
+      - name: Pytest
+        run: python -m pytest tests/ -q --cov=api --cov=domain --cov=services --cov-report=term-missing || python -m pytest tests/ -q

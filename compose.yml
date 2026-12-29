@@ -8,6 +8,14 @@ services:
     environment:
       - REDIS_URL=${REDIS_URL:-}
     restart: unless-stopped
+  api:
+    build: .
+    command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - studio_data:/app/data
+    restart: unless-stopped
   redis:
     image: redis:7-alpine
     ports:
