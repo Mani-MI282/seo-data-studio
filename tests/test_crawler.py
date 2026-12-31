@@ -40,7 +40,13 @@ def local_site(monkeypatch):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     # The SSRF guard correctly refuses loopback addresses. This test covers the
     # crawler itself, so the guard is relaxed here only. test_hardening.py covers the guard.
-    monkeypatch.setattr(engine, "assert_public_url", lambda url: None)
+    def allow_local(url):
+        from urllib.parse import urlsplit
+
+        parts = urlsplit(url)
+        return parts.hostname, parts.port or 80, "127.0.0.1"
+
+    monkeypatch.setattr(engine, "assert_public_url", allow_local)
     try:
         yield f"http://127.0.0.1:{server.server_address[1]}/"
     finally:

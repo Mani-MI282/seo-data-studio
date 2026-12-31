@@ -17,11 +17,12 @@ import xml.etree.ElementTree as ET
 from collections import deque
 from dataclasses import dataclass, field, asdict
 from typing import Callable, Optional
-from urllib.parse import urljoin, urlparse, urldefrag, urlunparse
+from urllib.parse import urljoin, urlparse, urldefrag, urlsplit, urlunparse
 from urllib.robotparser import RobotFileParser
 
 import requests
 from bs4 import BeautifulSoup
+from requests.adapters import HTTPAdapter
 
 from services.url_guard import assert_public_url
 
@@ -85,30 +86,72 @@ MAX_BODY_BYTES = 5 * 1024 * 1024
 _REDIRECT_CODES = (301, 302, 303, 307, 308)
 
 
-def _safe_get(session: requests.Session, url: str, timeout: float, max_redirects: int = 5) -> requests.Response:
-    """GET that checks every hop (SSRF guard) and caps the body size.
+class _PinnedAdapter(HTTPAdapter):
+    """Connect to a pre-validated IP while keeping the original hostname.
 
-    Redirects are followed manually so that the target of each Location header is
-    validated before it is requested, not just the first URL.
+    The hostname is still used for SNI and certificate verification (server_hostname /
+    assert_hostname) and for the Host header, so HTTPS certificates are checked as usual.
+    Only the TCP destination is replaced, which closes the DNS-rebinding gap between the
+    SSRF check and the connection.
+    """
+
+    def __init__(self, host: str, ip: str, **kwargs):
+        self._pin_host = host.lower()
+        self._pin_ip = ip
+        super().__init__(**kwargs)
+
+    def get_connection_with_tls_context(self, request, verify, proxies=None, cert=None):
+        host_params, pool_kwargs = self.build_connection_pool_key_attributes(request, verify, cert)
+        if str(host_params.get("host", "")).lower() == self._pin_host:
+            host_params["host"] = self._pin_ip
+            pool_kwargs["server_hostname"] = self._pin_host
+            pool_kwargs["assert_hostname"] = self._pin_host
+        return self.poolmanager.connection_from_host(**host_params, pool_kwargs=pool_kwargs)
+
+
+def _hop_get(session: requests.Session, url: str, timeout: float, host: str, ip: str) -> requests.Response:
+    """One HTTP GET to a validated address. Reads the body with a size cap."""
+    hop = requests.Session()
+    try:
+        # No environment proxies: a proxy would route around the pinned address.
+        hop.trust_env = False
+        hop.verify = session.verify
+        hop.headers.update(session.headers)
+        hop.headers["Host"] = urlsplit(url).netloc
+        adapter = _PinnedAdapter(host, ip)
+        hop.mount("http://", adapter)
+        hop.mount("https://", adapter)
+        resp = hop.get(url, timeout=timeout, allow_redirects=False, stream=True)
+        try:
+            body = bytearray()
+            for chunk in resp.iter_content(chunk_size=65536):
+                body.extend(chunk)
+                if len(body) > MAX_BODY_BYTES:
+                    raise requests.exceptions.RequestException(
+                        f"پاسخ بزرگ‌تر از {MAX_BODY_BYTES // (1024 * 1024)} MB است: {url}"
+                    )
+        finally:
+            resp.close()
+        resp._content = bytes(body)
+        resp._content_consumed = True
+        return resp
+    finally:
+        hop.close()
+
+
+def _safe_get(session: requests.Session, url: str, timeout: float, max_redirects: int = 5) -> requests.Response:
+    """GET that validates and pins every hop (SSRF guard) and caps the body size.
+
+    Redirects are followed manually so that each Location target is checked and pinned
+    before it is requested, not only the first URL.
     """
     current = url
     for _ in range(max_redirects + 1):
-        assert_public_url(current)
-        resp = session.get(current, timeout=timeout, allow_redirects=False, stream=True)
+        host, _port, ip = assert_public_url(current)
+        resp = _hop_get(session, current, timeout, host, ip)
         if resp.status_code in _REDIRECT_CODES and resp.headers.get("Location"):
-            resp.close()
             current = urljoin(current, resp.headers["Location"])
             continue
-        body = bytearray()
-        for chunk in resp.iter_content(chunk_size=65536):
-            body.extend(chunk)
-            if len(body) > MAX_BODY_BYTES:
-                resp.close()
-                raise requests.exceptions.RequestException(
-                    f"پاسخ بزرگ‌تر از {MAX_BODY_BYTES // (1024 * 1024)} MB است: {current}"
-                )
-        resp._content = bytes(body)
-        resp._content_consumed = True
         return resp
     raise requests.exceptions.TooManyRedirects(f"بیش از {max_redirects} ریدایرکت: {url}")
 
