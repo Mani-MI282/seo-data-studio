@@ -383,7 +383,13 @@ if nav == "dashboard":
         st.write(project["name"])
         st.caption(project.get("domain") or "—")
         st.metric("قوانین / یادداشت‌ها", f"{n_rules} / {n_notes}")
-        if st.button("افزودن داده نمونه (Demo)", use_container_width=True):
+        demo_on = st.toggle(
+            "حالت Demo (فقط آزمایش رابط)",
+            value=False,
+            key="demo_mode_toggle",
+            help="داده ساختگی فقط وقتی این گزینه روشن است نمایش داده می‌شود. روی داده واقعی اثر ندارد.",
+        )
+        if demo_on and st.button("افزودن داده نمونه (Demo)", use_container_width=True):
             demo = pd.DataFrame(
                 {
                     "url": [
@@ -397,9 +403,10 @@ if nav == "dashboard":
                     "position": [6, 9, 12],
                 }
             )
-            db.save_snapshot(project_id, "نمونه", "gsc", demo, "demo")
+            db.save_snapshot(project_id, "[DEMO] نمونه — داده ساختگی", "gsc", demo, "demo")
             st.rerun()
-        st.caption("داده نمونه فقط برای آزمایش رابط است و با برچسب demo ذخیره می‌شود.")
+        if demo_on:
+            st.caption("داده نمونه فقط برای آزمایش رابط است و با برچسب [DEMO] ذخیره می‌شود.")
 
 # ===========================================================================
 # PROJECTS MANAGEMENT (Phase 1 shell — edit/archive later)
@@ -523,10 +530,12 @@ elif nav == "ingest":
 
                     work = ingest.clean(raw) if do_clean else raw
                     if kind == "screaming_frog" or frog_import.is_frog_headers(work.columns):
+                        renames = frog_import.frog_rename_map(work.columns)
                         work = frog_import.normalize_frog(work)
                         st.caption("پروفایل Screaming Frog اعمال شد")
-                        # identity mapping for already-normalized cols
-                        mapping = {c: c for c in work.columns}
+                        # Keep the user's manual choices (made on raw column names),
+                        # translated to the renamed columns.
+                        mapping = {k: (renames.get(v, v) if v else v) for k, v in mapping.items()}
                     d = ingest.normalize(work, mapping)
                     if not len(d.columns):
                         progress.progress(100, text="نگاشت ناقص")
@@ -1527,16 +1536,27 @@ else:
     render_header(label_for(nav), "این بخش در نقشه راه است", "به‌زودی", "warning")
     empty_state(f"صفحه «{label_for(nav)}» هنوز فعال نشده است.")
 
-# Fixed job dock
+# Fixed job dock. While a job runs, only this fragment re-executes (every ~1.2s);
+# the rest of the page (uploads, DB queries) is not re-run on each tick.
+@st.fragment(run_every=1.2)
+def _live_job_dock(job_id: str) -> None:
+    from crawler.worker import get_job
+
+    job = get_job(job_id)
+    if not job:
+        return
+    if job.get("status") in ("queued", "running", "cancelling"):
+        render_job_dock(job)
+    else:
+        # Job finished: refresh the whole page once so results appear everywhere.
+        st.rerun(scope="app")
+
+
+_dock_job = _active_job or st.session_state.get("_last_job")
 try:
-    _dock_job = _active_job or st.session_state.get("_last_job")
     if _dock_job and _dock_job.get("status") in ("running", "queued", "cancelling"):
-        render_job_dock(_dock_job)
-        # live refresh while running
-        import time
-        time.sleep(1.2)
-        st.rerun()
+        _live_job_dock(_dock_job["id"])
     elif _dock_job and _dock_job.get("status") in ("completed", "failed") and nav == "crawler":
         render_job_dock(_dock_job)
-except Exception:
-    pass
+except Exception as e:  # show the problem instead of hiding it
+    st.caption(f"⚠️ نمایش وضعیت خزش ناموفق بود: {e}")

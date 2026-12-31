@@ -7,9 +7,9 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parent / "data"
-ROOT.mkdir(exist_ok=True)
-FILE = ROOT / "notifications.json"
+from services.paths import DATA_DIR
+
+FILE = DATA_DIR / "notifications.json"
 
 
 def _load() -> list[dict]:

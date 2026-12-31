@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 import threading
 import time
 import uuid
@@ -11,7 +12,9 @@ from typing import Any, Optional
 
 from crawler.engine import CrawlConfig, run_crawl
 
-JOBS_DIR = Path(__file__).resolve().parent.parent / "data" / "jobs"
+from services.paths import DATA_DIR
+
+JOBS_DIR = DATA_DIR / "jobs"
 JOBS_DIR.mkdir(parents=True, exist_ok=True)
 
 _lock = threading.Lock()
@@ -24,11 +27,35 @@ def _path(job_id: str) -> Path:
     return JOBS_DIR / f"{job_id}.json"
 
 
+# Serialises job-file writes. Several threads (progress, UI cancel, Redis listener)
+# touch the same job file; a shared temp name plus unlocked read-modify-write lost
+# updates and could corrupt the JSON.
+_io_lock = threading.RLock()
+
+
 def _write(job_id: str, payload: dict) -> None:
     p = _path(job_id)
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(p)
+    with _io_lock:
+        fd, tmp = tempfile.mkstemp(dir=JOBS_DIR, prefix=f".{job_id}.", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh, ensure_ascii=False, indent=2)
+            os.replace(tmp, p)
+        except BaseException:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+            raise
+
+
+def _update(job_id: str, mutate) -> Optional[dict]:
+    """Atomic read-modify-write of a job file."""
+    with _io_lock:
+        job = _read(job_id)
+        if job is None:
+            return None
+        mutate(job)
+        _write(job_id, job)
+        return job
 
 
 def _read(job_id: str) -> Optional[dict]:
@@ -100,14 +127,12 @@ def get_job(job_id: str) -> Optional[dict]:
 
 
 def cancel_job(job_id: str) -> bool:
-    job = _read(job_id)
-    if not job:
-        return False
-    job["cancel"] = True
-    if job.get("status") == "running":
-        job["status"] = "cancelling"
-    _write(job_id, job)
-    return True
+    def mark(job: dict) -> None:
+        job["cancel"] = True
+        if job.get("status") == "running":
+            job["status"] = "cancelling"
+
+    return _update(job_id, mark) is not None
 
 
 def _ensure_redis_listener() -> None:
@@ -192,14 +217,17 @@ def _run(job_id: str) -> None:
             cfg.custom_patterns = job.get("patterns")
 
         def on_progress(info: dict) -> None:
-            j = _read(job_id) or job
-            j["progress"] = info
-            j["status"] = "running"
-            if len(j.get("events", [])) < 200:
-                j.setdefault("events", []).append(
-                    f"{info.get('done')}: {info.get('status')} {info.get('url', '')[:100]}"
-                )
-            _write(job_id, j)
+            def apply(j: dict) -> None:
+                j["progress"] = info
+                # Do not overwrite a pending cancel with "running".
+                if not j.get("cancel"):
+                    j["status"] = "running"
+                if len(j.get("events", [])) < 200:
+                    j.setdefault("events", []).append(
+                        f"{info.get('done')}: {info.get('status')} {info.get('url', '')[:100]}"
+                    )
+
+            _update(job_id, apply)
 
         def should_stop() -> bool:
             j = _read(job_id)
