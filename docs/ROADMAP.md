@@ -48,11 +48,13 @@
 - جست‌وجوی داخل جدول
 
 ## فاز ۴ — خزشگر HTML
-- httpx + BeautifulSoup
-- Sitemap + لینک داخلی
-- robots.txt، Rate limit، Retry-After، 429
-- صف پردازش جدا از UI
-- ذخیره پیشرفت و کنترل زنده
+- ❌ httpx: موتور همچنان از `requests` استفاده می‌کند (`crawler/engine.py`)؛ تصمیم فعلی: تغییر کتابخانه لازم نیست
+- ✅ BeautifulSoup + Sitemap (defusedxml) + لینک داخلی — `crawler/engine.py`
+- ✅ robots.txt و Rate limit (`delay_seconds`) — `crawler/engine.py`
+- ✅ 429 و Retry-After: صبر طبق هدر (ثانیه یا HTTP-date، سقف ۱۲۰ ثانیه)، یک تلاش مجدد — `crawler/engine.py` (`parse_retry_after`)، `tests/test_crawl_backoff.py`
+- ✅ صف پردازش جدا از UI (worker پس‌زمینه) و لغو job — `crawler/worker.py` (`cancel_job`)
+- ✅ ذخیره پیشرفت در `data/jobs/` و نمایش زنده
+- ❌ مراحل نام‌دار پیشرفت (صف، fetch، parse، ذخیره): هنوز فقط شمارش صفحه نمایش داده می‌شود
 
 ## فاز ۵ — خزش آزمایشی و استخراج اختصاصی
 - تست ۵/۱۰/۲۰ صفحه
