@@ -551,6 +551,33 @@ elif nav == "projects":
                     project_notes.delete_note(pm_id, note["id"])
                     st.rerun()
 
+        st.markdown("### گزارش کوتاه و بکاپ پروژه")
+        from services import backup as backup_svc
+        from services import latest_report as latest_report_svc
+
+        if st.button("ساخت گزارش Word از آخرین خزش", key="lr_btn"):
+            try:
+                st.session_state["lr_blob"] = (pm_id, latest_report_svc.build_latest_report(pm_id))
+            except ValueError as exc:
+                st.warning(str(exc))
+        lr = st.session_state.get("lr_blob")
+        if lr and lr[0] == pm_id:
+            st.download_button("دریافت گزارش کوتاه Word", lr[1], "seo-latest-report.docx", key="lr_dl")
+        st.download_button(
+            "دریافت بکاپ ZIP این پروژه",
+            backup_svc.export_project(pm_id),
+            f"project-{pm_id}-backup.zip",
+            key="bk_dl",
+        )
+        st.caption("بازیابی بکاپ در پایگاه داده به‌صورت پروژه جدید انجام می‌شود و پروژه موجود بازنویسی نمی‌شود.")
+        up = st.file_uploader("بازیابی از ZIP بکاپ", type=["zip"], key="bk_up")
+        if up is not None and st.button("بازیابی به‌عنوان پروژه جدید", key="bk_restore"):
+            try:
+                new_id = backup_svc.restore_project(up.getvalue())
+                st.success(f"پروژه بازیابی شد (شناسه {new_id}).")
+            except backup_svc.BackupError as exc:
+                st.error(str(exc))
+
 elif nav == "ingest":
     render_header("مرکز ورود داده", "CSV · Excel · JSON · TXT — پردازش مرحله‌ای با بازخورد زنده", "ایجکس‌مانند")
 
