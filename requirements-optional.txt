@@ -6,7 +6,7 @@
 redis>=5.0,<6
 
 # Structured logging
-structlog>=24.4,<26
+structlog>=26.1.0,<27
 
 # Analytics on large files
 duckdb>=1.1,<2
