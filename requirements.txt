@@ -27,6 +27,6 @@ typer>=0.12,<1
 rich>=13.9,<14
 
 # Config
-python-dotenv>=1.0,<2
+python-dotenv>=1.2.5,<2
 
 # Optional extras (redis, structlog, duckdb) live in requirements-optional.txt
