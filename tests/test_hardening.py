@@ -90,46 +90,164 @@ def test_url_guard_allows_public_literal_ip():
 
 
 class _FakeResp:
-    def __init__(self, status=200, headers=None, chunks=(b"<html></html>",)):
+    def __init__(self, status=200, headers=None):
         self.status_code = status
         self.headers = headers or {}
-        self._chunks = chunks
-        self.url = ""
-
-    def iter_content(self, chunk_size=1):
-        yield from self._chunks
-
-    def close(self):
-        pass
 
 
-class _FakeSession:
-    def __init__(self, responses):
-        self._responses = list(responses)
-        self.requested = []
+def test_safe_get_checks_redirect_target_before_requesting_it(monkeypatch):
+    import crawler.engine as engine
 
-    def get(self, url, **_kwargs):
-        self.requested.append(url)
-        return self._responses.pop(0)
+    requested = []
 
+    def fake_hop(session, url, timeout, host, ip):
+        requested.append(url)
+        return _FakeResp(302, {"Location": "http://127.0.0.1:8000/projects"})
 
-def test_safe_get_checks_redirect_target_before_requesting_it():
-    from crawler.engine import _safe_get
-
-    session = _FakeSession([_FakeResp(302, {"Location": "http://127.0.0.1:8000/projects"})])
+    monkeypatch.setattr(engine, "_hop_get", fake_hop)
     with pytest.raises(requests.exceptions.RequestException):
-        _safe_get(session, "https://8.8.8.8/start", timeout=5)
-    # The internal target must never have been requested.
-    assert session.requested == ["https://8.8.8.8/start"]
+        engine._safe_get(requests.Session(), "https://8.8.8.8/start", timeout=5)
+    # The internal redirect target must be rejected before any request is made to it.
+    assert requested == ["https://8.8.8.8/start"]
 
 
-def test_safe_get_caps_response_size():
-    from crawler.engine import MAX_BODY_BYTES, _safe_get
+# --- DNS-rebinding protection: connect to the validated IP ---------------------
 
-    big = (b"x" * 65536 for _ in range(MAX_BODY_BYTES // 65536 + 2))
-    session = _FakeSession([_FakeResp(200, chunks=big)])
-    with pytest.raises(requests.exceptions.RequestException, match="بزرگ‌تر"):
-        _safe_get(session, "https://8.8.8.8/big", timeout=5)
+def _serve(handler_cls, tls_cert=None):
+    import http.server
+    import ssl
+    import threading
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler_cls)
+    if tls_cert:
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(*tls_cert)
+        server.socket = ctx.wrap_socket(server.socket, server_side=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def _echo_handler(seen):
+    import http.server
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append(self.headers.get("Host"))
+            body = b"<html><title>Pinned</title></html>" * 4000  # > a few KB
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    return H
+
+
+def test_pinned_http_connects_to_validated_ip_not_hostname(monkeypatch):
+    import crawler.engine as engine
+
+    seen = []
+    server = _serve(_echo_handler(seen))
+    try:
+        port = server.server_address[1]
+        # "pinned.example" does not resolve in this sandbox. Success therefore proves the
+        # connection went to the validated IP, not to a fresh DNS lookup.
+        monkeypatch.setattr(engine, "assert_public_url", lambda url: ("pinned.example", port, "127.0.0.1"))
+        resp = engine._safe_get(requests.Session(), f"http://pinned.example:{port}/", timeout=5)
+        assert resp.status_code == 200
+        assert seen and seen[0].startswith("pinned.example")
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_response_size_cap_on_real_connection(monkeypatch):
+    import http.server
+
+    import crawler.engine as engine
+
+    max_bytes = engine.MAX_BODY_BYTES
+
+    class BigH(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            chunk = b"x" * 65536
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            try:
+                for _ in range(max_bytes // 65536 + 2):
+                    self.wfile.write(chunk)
+            except OSError:
+                pass
+
+        def log_message(self, *a):
+            pass
+
+    server = _serve(BigH)
+    try:
+        port = server.server_address[1]
+        monkeypatch.setattr(engine, "assert_public_url", lambda url: ("big.example", port, "127.0.0.1"))
+        with pytest.raises(requests.exceptions.RequestException, match="بزرگ‌تر"):
+            engine._safe_get(requests.Session(), f"http://big.example:{port}/", timeout=5)
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def _make_cert(tmp_path, cn):
+    import shutil
+
+    if not shutil.which("openssl"):
+        pytest.skip("openssl not available")
+    key, cert = tmp_path / "k.pem", tmp_path / "c.pem"
+    import subprocess
+
+    subprocess.run(
+        ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+         "-keyout", str(key), "-out", str(cert), "-subj", f"/CN={cn}",
+         "-addext", f"subjectAltName=DNS:{cn}"],
+        check=True, capture_output=True,
+    )
+    return cert, key
+
+
+def test_pinned_https_verifies_the_original_hostname(monkeypatch, tmp_path):
+    import crawler.engine as engine
+
+    cert, key = _make_cert(tmp_path, "pinned.example")
+    seen = []
+    server = _serve(_echo_handler(seen), tls_cert=(str(cert), str(key)))
+    try:
+        port = server.server_address[1]
+        session = requests.Session()
+        session.verify = str(cert)  # trust our test CA
+        monkeypatch.setattr(engine, "assert_public_url", lambda url: ("pinned.example", port, "127.0.0.1"))
+        resp = engine._safe_get(session, f"https://pinned.example:{port}/", timeout=5)
+        assert resp.status_code == 200
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_pinned_https_rejects_certificate_for_another_name(monkeypatch, tmp_path):
+    import crawler.engine as engine
+
+    cert, key = _make_cert(tmp_path, "pinned.example")
+    server = _serve(_echo_handler([]), tls_cert=(str(cert), str(key)))
+    try:
+        port = server.server_address[1]
+        session = requests.Session()
+        session.verify = str(cert)
+        # The IP is right, but the certificate is not for the name we asked for.
+        monkeypatch.setattr(engine, "assert_public_url", lambda url: ("other.example", port, "127.0.0.1"))
+        with pytest.raises(requests.exceptions.RequestException):
+            engine._safe_get(session, f"https://other.example:{port}/", timeout=5)
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 # --- ingest encodings --------------------------------------------------------

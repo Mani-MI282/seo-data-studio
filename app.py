@@ -24,6 +24,7 @@ import rag_retrieve
 import rag_vector
 import notifications
 import notify_channels
+import onpage_checks
 import scheduler
 import system_health
 import tickets
@@ -793,6 +794,10 @@ elif nav == "crawler":
             h = scoring.score_from_crawl(pages_df)
             if h.get("score") is not None:
                 st.metric("امتیاز سلامت این خزش", f"{h['score']} / 100", delta=h.get("label"))
+
+            onpage = onpage_checks.analyze_onpage(pages_df)
+            st.markdown("**بررسی‌های on-page**")
+            st.dataframe(pd.DataFrame(onpage_checks.checks_table(onpage)), use_container_width=True, hide_index=True)
 
         elif status == "cancelled":
             st.warning("خزش لغو شد.")

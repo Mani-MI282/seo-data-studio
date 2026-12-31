@@ -16,11 +16,56 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
-      # Advisory: the existing code has style debt. The failure is shown as a
-      # warning on the job, but it does not block merges.
+      # Advisory: the existing code has style debt. Shown as a warning, does not block.
       - name: Ruff (advisory)
         continue-on-error: true
         run: ruff check api cli.py domain services --ignore E501
-      # Blocking: a single pytest run, no fallback re-run that could hide a failure.
+      # Advisory: type checks on the security-sensitive modules.
+      - name: Mypy (advisory, security modules)
+        continue-on-error: true
+        run: mypy services/url_guard.py services/paths.py --ignore-missing-imports
+      # Blocking: one pytest run, with a per-test timeout so a hung network call cannot stall CI.
       - name: Pytest
-        run: python -m pytest tests/ -q --cov=api --cov=domain --cov=services --cov-report=term-missing
+        run: python -m pytest tests/ -q --timeout=120 --cov=api --cov=domain --cov=services --cov-report=term-missing
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+      # Advisory: known vulnerabilities in the runtime dependency set.
+      # Currently reports pillow 13.0.0 (CVE-2026-137940): no fixed release exists yet.
+      - name: pip-audit (advisory)
+        continue-on-error: true
+        run: pip-audit -r requirements.txt
+      # Advisory: static security lint. Existing findings are low severity (try/except pass,
+      # urlopen to a fixed https URL).
+      - name: Bandit (advisory)
+        continue-on-error: true
+        run: bandit -q -r api services domain crawler -x tests
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Blocking only on Dockerfile errors (warnings are reported).
+      - name: Hadolint
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: Dockerfile
+          failure-threshold: error
+      - name: Build image
+        run: docker build -t seo-data-studio:ci .
+      # Advisory: image vulnerability scan (CRITICAL/HIGH).
+      - name: Trivy (advisory)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: seo-data-studio:ci
+          severity: CRITICAL,HIGH
+          exit-code: "0"

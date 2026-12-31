@@ -19,8 +19,8 @@ class UnsafeURLError(requests.exceptions.RequestException):
     so crawl loops that already handle request errors record it instead of crashing."""
 
 
-def _is_public(ip: ipaddress._BaseAddress) -> bool:
-    if ip.version == 6 and ip.ipv4_mapped is not None:
+def _is_public(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
         ip = ip.ipv4_mapped
     return not (
         ip.is_private
@@ -32,8 +32,14 @@ def _is_public(ip: ipaddress._BaseAddress) -> bool:
     )
 
 
-def assert_public_url(url: str) -> None:
-    """Raise UnsafeURLError unless url is http(s) and every resolved address is public."""
+def assert_public_url(url: str) -> tuple[str, int, str]:
+    """Validate url and return (host, port, ip) to connect to.
+
+    Raises UnsafeURLError unless url is http(s) and every resolved address is public.
+    The caller must connect to the returned ip (see crawler.engine._PinnedAdapter), not
+    resolve the hostname again, otherwise DNS rebinding can swap in an internal address
+    between this check and the connection.
+    """
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https"):
         raise UnsafeURLError("فقط آدرس‌های http و https مجاز هستند.")
@@ -45,8 +51,9 @@ def assert_public_url(url: str) -> None:
         infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
     except socket.gaierror as e:
         raise UnsafeURLError(f"نام دامنه پیدا نشد: {host}") from e
+    chosen: str | None = None
     for info in infos:
-        raw = info[4][0].split("%", 1)[0]
+        raw = str(info[4][0]).split("%", 1)[0]
         try:
             ip = ipaddress.ip_address(raw)
         except ValueError:
@@ -55,3 +62,8 @@ def assert_public_url(url: str) -> None:
             raise UnsafeURLError(
                 f"آدرس {host} به یک شبکه داخلی/محلی اشاره می‌کند و خزش نمی‌شود."
             )
+        if chosen is None:
+            chosen = raw
+    if chosen is None:
+        raise UnsafeURLError(f"نشانی معتبری برای {host} پیدا نشد.")
+    return host, port, chosen
