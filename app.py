@@ -389,7 +389,7 @@ if nav == "dashboard":
             key="demo_mode_toggle",
             help="داده ساختگی فقط وقتی این گزینه روشن است نمایش داده می‌شود. روی داده واقعی اثر ندارد.",
         )
-        if demo_on and st.button("افزودن داده نمونه (Demo)", use_container_width=True):
+        if demo_on and st.button("ساخت داده نمونه در پروژه Demo", use_container_width=True):
             demo = pd.DataFrame(
                 {
                     "url": [
@@ -403,10 +403,13 @@ if nav == "dashboard":
                     "position": [6, 9, 12],
                 }
             )
-            db.save_snapshot(project_id, "[DEMO] نمونه — داده ساختگی", "gsc", demo, "demo")
+            # Fake rows go to a dedicated [DEMO] project, never into the current real project.
+            demo_pid = db.get_or_create_demo_project()
+            db.save_snapshot(demo_pid, "[DEMO] نمونه — داده ساختگی", "gsc", demo, "demo")
+            st.session_state["active_project"] = demo_pid
             st.rerun()
         if demo_on:
-            st.caption("داده نمونه فقط برای آزمایش رابط است و با برچسب [DEMO] ذخیره می‌شود.")
+            st.caption("داده نمونه در پروژه جدای «[DEMO]» ذخیره می‌شود و پروژه واقعی تغییر نمی‌کند.")
 
 # ===========================================================================
 # PROJECTS MANAGEMENT (Phase 1 shell — edit/archive later)
@@ -561,7 +564,7 @@ elif nav == "ingest":
                     if save_clicked:
                         with st.status("در حال ذخیره در پایگاه داده…", expanded=True) as save_status:
                             meta_name = f"{f.name}#sha256:{digest}"
-                            sid = db.save_snapshot(project_id, f.name, kind, d, meta_name)
+                            sid = db.save_snapshot(project_id, f.name, kind, d, meta_name, digest=digest)
                             save_status.update(
                                 label=f"ذخیره شد — Snapshot #{sid}",
                                 state="complete",

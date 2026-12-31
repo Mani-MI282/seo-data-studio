@@ -9,8 +9,9 @@ install-dev:
 test:
 	python -m pytest tests/ -q
 
+# Advisory: prints ruff findings but does not fail (style debt; see CI).
 lint:
-	ruff check api cli.py domain services || true
+	ruff check api cli.py domain services --ignore E501 --exit-zero
 
 api:
 	uvicorn api.main:app --host 0.0.0.0 --port 8000

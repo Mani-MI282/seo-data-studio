@@ -1,15 +1,25 @@
 FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DEFAULT_TIMEOUT=300 \
+    PIP_RETRIES=10
+
 WORKDIR /app
 
-# system deps for lxml (optional but helps)
+# System deps for lxml (optional but helps)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc libxml2-dev libxslt1-dev \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
-    && python -c "import bs4, requests, lxml; print('deps-ok', bs4.__version__)"
+# Only the lean runtime set by default. Pass --build-arg INSTALL_OPTIONAL=1 for redis/structlog/duckdb.
+ARG INSTALL_OPTIONAL=0
+COPY requirements.txt requirements-optional.txt ./
+RUN pip install --retries 10 --timeout 300 -r requirements.txt \
+    && if [ "$INSTALL_OPTIONAL" = "1" ]; then pip install --retries 10 --timeout 300 -r requirements-optional.txt; fi \
+    && python -c "import bs4, requests, lxml, streamlit, fastapi; print('deps-ok')"
 
 COPY . .
-EXPOSE 8502
+EXPOSE 8502 8000
 CMD ["streamlit","run","app.py","--server.address=0.0.0.0","--server.port=8502","--server.enableCORS=false","--server.enableXsrfProtection=false"]

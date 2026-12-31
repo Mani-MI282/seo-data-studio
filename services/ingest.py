@@ -80,17 +80,16 @@ def file_hash(data: bytes) -> str:
 
 
 def find_duplicate_snapshot(project_id: int, digest: str, query_fn) -> dict | None:
+    """Return the newest snapshot of this project with the same content hash, if any.
+
+    Uses the indexed `digest` column (backfilled from the legacy filename marker by
+    services.db migrations), so it does not scan or substring-match filenames.
     """
-    Return an existing snapshot row if the same content hash was already stored
-    for this project. Hash is stored in filename field as 'name#sha256:HEX' when available.
-    """
-    marker = f"#sha256:{digest}"
+    if not digest:
+        return None
     rows = query_fn(
-        "SELECT id,name,kind,created,filename FROM snapshots WHERE project=? ORDER BY id DESC",
-        (project_id,),
+        "SELECT id,name,kind,created,filename FROM snapshots "
+        "WHERE project=? AND digest=? ORDER BY id DESC LIMIT 1",
+        (project_id, digest),
     )
-    for r in rows:
-        fn = r.get("filename") or ""
-        if marker in fn or fn.endswith(digest):
-            return r
-    return None
+    return rows[0] if rows else None

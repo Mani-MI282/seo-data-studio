@@ -47,6 +47,7 @@ def init():
             CREATE INDEX IF NOT EXISTS idx_snapshots_project ON snapshots(project);
             CREATE INDEX IF NOT EXISTS idx_records_project_kind ON records(project, kind);"""
         )
+        _migrate(c)
 
 
 def query(sql, args=()):
@@ -59,10 +60,39 @@ def execute(sql, args=()):
         return c.execute(sql, args).lastrowid
 
 
-def save_snapshot(p, name, kind, df, filename):
+DEMO_PROJECT_NAME = "[DEMO] پروژه نمونه"
+
+
+def _migrate(c):
+    """Add snapshots.digest to databases created before it existed, then backfill it
+    from the legacy 'name#sha256:HEX' marker in filename. Runs only when the column is new."""
+    cols = {r["name"] for r in c.execute("PRAGMA table_info(snapshots)").fetchall()}
+    if "digest" not in cols:
+        c.execute("ALTER TABLE snapshots ADD COLUMN digest TEXT")
+        c.execute(
+            "UPDATE snapshots SET digest = substr(filename, instr(filename, '#sha256:') + 8) "
+            "WHERE digest IS NULL AND instr(filename, '#sha256:') > 0"
+        )
+    c.execute("CREATE INDEX IF NOT EXISTS idx_snapshots_digest ON snapshots(project, digest)")
+
+
+def save_snapshot(p, name, kind, df, filename, digest=None):
+    if digest is None and "#sha256:" in (filename or ""):
+        digest = filename.split("#sha256:", 1)[1] or None
     return execute(
-        "INSERT INTO snapshots(project,name,kind,created,rows,filename) VALUES(?,?,?,?,?,?)",
-        (p, name, kind, now(), df.to_json(orient="table", force_ascii=False, date_format="iso"), filename),
+        "INSERT INTO snapshots(project,name,kind,created,rows,filename,digest) VALUES(?,?,?,?,?,?,?)",
+        (p, name, kind, now(), df.to_json(orient="table", force_ascii=False, date_format="iso"), filename, digest),
+    )
+
+
+def get_or_create_demo_project():
+    """Demo data goes into its own project so real projects never contain fake rows."""
+    rows = query("SELECT id FROM projects WHERE name=? ORDER BY id LIMIT 1", (DEMO_PROJECT_NAME,))
+    if rows:
+        return rows[0]["id"]
+    return execute(
+        "INSERT INTO projects(name,domain,client,created) VALUES(?,?,?,?)",
+        (DEMO_PROJECT_NAME, "demo.invalid", "Demo", now()),
     )
 
 
