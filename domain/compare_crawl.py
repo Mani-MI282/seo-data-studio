@@ -9,6 +9,14 @@ def _norm_url(s: str) -> str:
     return str(s or "").strip()
 
 
+def _as_url_table(part: pd.DataFrame) -> pd.DataFrame:
+    """Index is the normalised URL. Return one 'url' column, dropping the source 'url' column
+    so the result never has two columns with the same name."""
+    out = part.drop(columns=[c for c in part.columns if c == "url"], errors="ignore")
+    out.index.name = "url"
+    return out.reset_index()
+
+
 def compare_crawls(old_df: pd.DataFrame, new_df: pd.DataFrame, url_col: str = "url") -> dict[str, pd.DataFrame]:
     if url_col not in old_df.columns or url_col not in new_df.columns:
         raise ValueError("هر دو خزش باید ستون url داشته باشند")
@@ -26,12 +34,8 @@ def compare_crawls(old_df: pd.DataFrame, new_df: pd.DataFrame, url_col: str = "u
     common = sorted(old_set & new_set)
 
     out: dict[str, pd.DataFrame] = {
-        "URLهای جدید": (
-            n.loc[added].reset_index().rename(columns={"_u": "url"}) if added else pd.DataFrame(columns=["url"])
-        ),
-        "URLهای حذف‌شده از پوشش": (
-            o.loc[removed].reset_index().rename(columns={"_u": "url"}) if removed else pd.DataFrame(columns=["url"])
-        ),
+        "URLهای جدید": (_as_url_table(n.loc[added]) if added else pd.DataFrame(columns=["url"])),
+        "URLهای حذف‌شده از پوشش": (_as_url_table(o.loc[removed]) if removed else pd.DataFrame(columns=["url"])),
     }
 
     change_rows = []

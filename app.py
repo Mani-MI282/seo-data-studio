@@ -522,9 +522,35 @@ elif nav == "projects":
                 except ValueError as err:
                     st.error(str(err))
 
-# ===========================================================================
-# INGEST
-# ===========================================================================
+        # ===========================================================================
+        # INGEST
+        # ===========================================================================
+        st.markdown("### یادداشت و تگ پروژه")
+        from services import project_notes
+
+        with st.form("proj_note_form", clear_on_submit=True):
+            pn_text = st.text_area("یادداشت پروژه", key="pn_text")
+            pn_tags = st.text_input("تگ‌ها (با ویرگول جدا کنید)", key="pn_tags")
+            pn_save = st.form_submit_button("ذخیره یادداشت")
+        if pn_save:
+            try:
+                project_notes.add_note(pm_id, pn_text, pn_tags)
+                st.success("یادداشت ذخیره شد.")
+            except ValueError as exc:
+                st.warning(str(exc))
+        pn_filter = st.selectbox(
+            "فیلتر بر اساس تگ",
+            ["همه"] + project_notes.all_tags(pm_id),
+            key="pn_filter",
+        )
+        for note in project_notes.list_notes(pm_id, None if pn_filter == "همه" else pn_filter):
+            with st.container(border=True):
+                st.write(note["text"])
+                st.caption("تگ: " + (", ".join(note.get("tags") or []) or "—"))
+                if st.button("حذف", key=f"pn_del_{note['id']}"):
+                    project_notes.delete_note(pm_id, note["id"])
+                    st.rerun()
+
 elif nav == "ingest":
     render_header("مرکز ورود داده", "CSV · Excel · JSON · TXT — پردازش مرحله‌ای با بازخورد زنده", "ایجکس‌مانند")
 
@@ -1157,7 +1183,20 @@ elif nav == "compare":
             st.warning("دو Snapshot متفاوت انتخاب کنید.")
         else:
             tables = compare_crawl.compare_crawls(db.load_snapshot(a), db.load_snapshot(b))
+            status_pick = st.multiselect(
+                "فیلتر وضعیت در جدول تغییرات",
+                ["قدیم", "جدید"],
+                default=[],
+                help="اگر خالی باشد همهٔ تغییرات نمایش داده می‌شود.",
+            )
             for name, t in tables.items():
+                if name == "تغییرات محتوا/وضعیت" and status_pick:
+                    cols = [
+                        c
+                        for c in t.columns
+                        if c == "url" or any(c.startswith("status_") and c.endswith(x) for x in status_pick)
+                    ]
+                    t = t[[c for c in cols if c in t.columns]]
                 with st.expander(f"{name} — {len(t)}", expanded=name == "خلاصه"):
                     st.dataframe(t, use_container_width=True)
             downloads(tables)
