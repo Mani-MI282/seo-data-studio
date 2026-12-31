@@ -153,3 +153,93 @@ def test_checks_table_is_persian_and_handles_not_evaluable():
     assert h1_row["وضعیت"] == "قابل ارزیابی نیست"
     assert h1_row["تعداد"] == "—"
     assert by_name
+
+
+def _page_df(**cols):
+    base = {"url": ["https://x.com/p"], "final_url": ["https://x.com/p"], "status": [200],
+            "title": ["t" * 55], "meta": ["m" * 130]}
+    base.update({k: v if isinstance(v, list) else [v] for k, v in cols.items()})
+    return pd.DataFrame(base)
+
+
+def test_redirect_chain_flagged_only_at_two_or_more_hops():
+    df = pd.DataFrame({
+        "url": ["a", "b"], "final_url": ["a", "b"], "status": [200, 200],
+        "title": ["t" * 55] * 2, "meta": ["m" * 130] * 2, "redirect_hops": [0, 2],
+    })
+    assert _by_code(analyze_onpage(df))["redirect_chain"]["urls"] == ["b"]
+
+
+def test_open_graph_and_twitter_checks():
+    df = _page_df(og_title=[0], twitter_card=[""])
+    checks = _by_code(analyze_onpage(df))
+    assert checks["og_missing"]["count"] == 1
+    assert checks["twitter_missing"]["count"] == 1
+    df2 = _page_df(og_title=[1], twitter_card=["summary"])
+    checks2 = _by_code(analyze_onpage(df2))
+    assert checks2["og_missing"]["count"] == 0
+    assert checks2["twitter_missing"]["count"] == 0
+
+
+def test_breadcrumb_only_for_deep_pages():
+    df = pd.DataFrame({
+        "url": ["https://x.com/", "https://x.com/shop/shirt"],
+        "final_url": ["https://x.com/", "https://x.com/shop/shirt"],
+        "status": [200, 200], "title": ["t" * 55] * 2, "meta": ["m" * 130] * 2,
+        "schema_types": ["WebSite", "Product"],
+    })
+    urls = _by_code(analyze_onpage(df))["breadcrumb_missing"]["urls"]
+    assert urls == ["https://x.com/shop/shirt"]  # home page (0 segments) is not required to have it
+
+
+def test_breadcrumb_present_is_not_flagged():
+    df = pd.DataFrame({
+        "url": ["https://x.com/a/b"], "final_url": ["https://x.com/a/b"], "status": [200],
+        "title": ["t" * 55], "meta": ["m" * 130], "schema_types": ["BreadcrumbList, Article"],
+    })
+    assert _by_code(analyze_onpage(df))["breadcrumb_missing"]["count"] == 0
+
+
+def test_security_headers_skip_unchecked_pages_and_http_only_for_hsts():
+    df = pd.DataFrame({
+        "url": ["https://x.com/a", "http://x.com/b", "https://x.com/c"],
+        "final_url": ["https://x.com/a", "http://x.com/b", "https://x.com/c"],
+        "status": [200, 200, 200],
+        "title": ["t" * 55] * 3, "meta": ["m" * 130] * 3,
+        "headers_captured": [1, 1, 0],
+        "hdr_hsts": ["", "", ""],
+        "hdr_csp": ["", "", ""],
+        "hdr_xcto": ["nosniff", "nosniff", ""],
+    })
+    checks = _by_code(analyze_onpage(df))
+    assert checks["hsts_missing"]["urls"] == ["https://x.com/a"]  # http page not required to send HSTS
+    assert checks["csp_missing"]["urls"] == ["https://x.com/a", "http://x.com/b"]  # page c not captured
+    assert checks["xcto_missing"]["count"] == 0
+
+
+def test_new_checks_not_evaluable_without_columns():
+    checks = _by_code(analyze_onpage(_page_df()))
+    for code in ["redirect_chain", "og_missing", "twitter_missing", "breadcrumb_missing",
+                 "hsts_missing", "csp_missing", "xcto_missing"]:
+        assert checks[code]["status"] == "not_evaluable", code
+
+
+def test_extract_page_records_og_twitter_hreflang_and_breadcrumb():
+    from crawler.engine import CrawlConfig, _extract_page
+
+    html = (
+        "<html><head><title>T</title>"
+        "<meta property='og:title' content='Hello'>"
+        "<meta name='twitter:card' content='summary_large_image'>"
+        "<link rel='alternate' hreflang='fa' href='/fa'>"
+        "<link rel='alternate' hreflang='en' href='/en'>"
+        "<script type='application/ld+json'>{\"@type\": \"BreadcrumbList\"}</script>"
+        "</head><body></body></html>"
+    )
+    cfg = CrawlConfig(start_url="https://example.com/")
+    page, _, _, _ = _extract_page("https://example.com/", "https://example.com/", 200, 1.0,
+                                  html, "text/html", cfg, "example.com")
+    assert page["og_title"] == 1
+    assert page["twitter_card"] == "summary_large_image"
+    assert page["hreflang_count"] == 2
+    assert "BreadcrumbList" in page["schema_types"]

@@ -72,3 +72,51 @@ def test_crawl_local_site(local_site):
     assert r.stats["pages"] == 2
     titles = {p.get("title") for p in r.pages}
     assert {"Home Test", "About Test"} <= titles
+
+
+def test_fetch_html_counts_redirect_hops_and_reads_security_headers(monkeypatch):
+    import http.server
+    import threading
+
+    import crawler.engine as engine
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/start":
+                self.send_response(301)
+                self.send_header("Location", "/middle")
+                self.end_headers()
+            elif self.path == "/middle":
+                self.send_response(302)
+                self.send_header("Location", "/final")
+                self.end_headers()
+            else:
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.end_headers()
+                self.wfile.write(b"<html><title>x</title></html>")
+
+        def log_message(self, *a):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        monkeypatch.setattr(engine, "assert_public_url",
+                            lambda url: ("127.0.0.1", port, "127.0.0.1"))
+        import requests
+
+        session = requests.Session()
+        status, final_url, html, ctype, _elapsed, meta = engine._fetch_html(
+            session, f"http://127.0.0.1:{port}/start", 5.0, False
+        )
+    finally:
+        server.shutdown()
+    assert status == 200
+    assert final_url.endswith("/final")
+    assert meta["redirect_hops"] == 2
+    assert meta["headers_captured"] == 1
+    assert meta["hdr_xcto"] == "nosniff"
+    assert meta["hdr_hsts"] == ""  # plain HTTP test server does not send HSTS
