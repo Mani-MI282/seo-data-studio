@@ -1,8 +1,11 @@
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import json
-from rag_retrieve import retrieve, load_chunks
+
+from rag_retrieve import retrieve
+
 
 def test_retrieve_basic(tmp_path):
     p = tmp_path / "chunks.jsonl"

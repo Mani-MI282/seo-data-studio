@@ -1,8 +1,6 @@
 """Custom CSS / XPath / attribute extraction patterns (e-commerce friendly)."""
 from __future__ import annotations
 
-from typing import Any, Optional
-
 from bs4 import BeautifulSoup
 
 # Built-in shop-oriented examples (user can clone/edit)
@@ -47,7 +45,6 @@ def extract_with_patterns(html: str, patterns: list[dict], base_url: str = "") -
             elif method == "jsonld":
                 # expr = @type name to find, attr = field key
                 import json
-                import re
 
                 found = ""
                 for s in soup.find_all("script", attrs={"type": "application/ld+json"}):

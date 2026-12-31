@@ -1,7 +1,10 @@
 """Weekly decision engine from crawl + tasks."""
 from __future__ import annotations
+
 from typing import Any
+
 import pandas as pd
+
 
 def build_weekly_plan(pages_df: pd.DataFrame | None, open_tasks: int = 0) -> dict[str, Any]:
     must, maybe, skip = [], [], []

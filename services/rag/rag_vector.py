@@ -16,7 +16,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Optional
 
-from services.rag.rag_retrieve import load_chunks, _tokens
+from services.rag.rag_retrieve import _tokens, load_chunks
 
 
 def _hash_embed(text: str, dim: int = 384) -> list[float]:

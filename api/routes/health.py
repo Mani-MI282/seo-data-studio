@@ -1,7 +1,9 @@
 from __future__ import annotations
+
 from fastapi import APIRouter
-import system_health
+
 import services.db as db
+import system_health
 
 router = APIRouter(tags=["health"])
 

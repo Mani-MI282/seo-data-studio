@@ -1,7 +1,9 @@
 """Developer SEO tickets from issues — Markdown/JSON export."""
 from __future__ import annotations
-from typing import Any
+
 import json
+from typing import Any
+
 
 def ticket_from_row(url: str, issue_type: str, priority: str = "بالا", acceptance: str = "") -> dict[str, Any]:
     return {

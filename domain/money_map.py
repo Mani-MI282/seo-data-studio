@@ -1,5 +1,6 @@
 """URL value tags: money | support | dead | risk — stored as records."""
 from __future__ import annotations
+
 from typing import Callable
 
 LABELS = {"money": "پولی", "support": "پشتیبان", "dead": "مرده", "risk": "ریسک"}

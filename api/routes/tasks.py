@@ -1,5 +1,7 @@
 from __future__ import annotations
+
 from fastapi import APIRouter, HTTPException
+
 import services.db as db
 
 router = APIRouter(tags=["tasks"])

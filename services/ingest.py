@@ -19,7 +19,7 @@ ALIASES = {
 'source':['page where found','source url','source','from'], 'anchor':['link text','anchor text','anchor'],
 'domain':['referring domain','referring domains','domain'], 'target':['target url','target','target page'],
 'sessions':['sessions','session'], 'engaged':['engaged sessions'], 'events':['key events','conversions'], 'revenue':['total revenue','revenue'],
- 'title':['title','page title','title 1'], 'meta':['meta description','meta'], 'h1':['h1','h1-1'], 'canonical':['canonical','canonical link element'], 'indexability':['indexability','indexable'], 'depth':['crawl depth','depth'], 'inlinks':['inlinks','inbound links','unique inlinks'], 'outlinks':['outlinks'], 'redirect':['redirect url','redirect destination','location'], 'words':['word count','words'], 'alt':['alt text','alt'], 'anchor':['anchor','anchor text','link text'], 'rank':['rank','ranking'], 'competitor':['competitor','rival']}
+ 'title':['title','page title','title 1'], 'meta':['meta description','meta'], 'h1':['h1','h1-1'], 'canonical':['canonical','canonical link element'], 'indexability':['indexability','indexable'], 'depth':['crawl depth','depth'], 'inlinks':['inlinks','inbound links','unique inlinks'], 'outlinks':['outlinks'], 'redirect':['redirect url','redirect destination','location'], 'words':['word count','words'], 'alt':['alt text','alt'], 'rank':['rank','ranking'], 'competitor':['competitor','rival']}
 def norm(s): return str(s).strip().lower().replace('_',' ').replace('ي','ی').replace('ك','ک')
 def guess(cols):
  return {k:next((str(c) for c in cols if norm(c) in [norm(a) for a in v]),'') for k,v in ALIASES.items()}

@@ -14,15 +14,15 @@ from __future__ import annotations
 import json
 import re
 import time
-from defusedxml import ElementTree as ET  # safe parsing of untrusted sitemaps
 from collections import deque
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field
 from typing import Callable, Optional
-from urllib.parse import urljoin, urlparse, urldefrag, urlsplit, urlunparse
+from urllib.parse import urldefrag, urljoin, urlparse, urlsplit, urlunparse
 from urllib.robotparser import RobotFileParser
 
 import requests
 from bs4 import BeautifulSoup
+from defusedxml import ElementTree as ET  # safe parsing of untrusted sitemaps
 from requests.adapters import HTTPAdapter
 
 from services.url_guard import assert_public_url
@@ -398,8 +398,9 @@ def _fetch_html(
     assert_public_url(url)
     if render_js:
         try:
-            from playwright.sync_api import sync_playwright
             import time as _t
+
+            from playwright.sync_api import sync_playwright
             t0 = _t.time()
             with sync_playwright() as p:
                 browser = p.chromium.launch(headless=True)
@@ -411,7 +412,7 @@ def _fetch_html(
                 browser.close()
             meta = {"redirect_hops": 0, "headers_captured": 0, "hdr_hsts": "", "hdr_csp": "", "hdr_xcto": ""}
             return status, final_url, html, "text/html", (_t.time() - t0) * 1000, meta
-        except Exception as e:
+        except Exception:
             # fallback to HTTP
             pass
     t0 = time.time()

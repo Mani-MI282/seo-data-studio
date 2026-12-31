@@ -1,11 +1,13 @@
 from io import BytesIO
-from openpyxl import Workbook
-from openpyxl.styles import Font,Alignment,PatternFill
+
+import pandas as pd
 from docx import Document
-from docx.shared import Pt
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
-import pandas as pd
+from docx.shared import Pt
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Font, PatternFill
+
 
 def excel(tables):
  w=Workbook(); w.remove(w.active)

@@ -12,29 +12,29 @@ import pandas as pd
 import streamlit as st
 
 import analyze
-import db
-import export
-import ingest
-import scoring
-from link_graph import summarize_links
 import compare_crawl
+import db
+import decisions
+import deploy_checklist
+import export
 import filters_tasks
-import rag_export
-import rag_retrieve
-import rag_vector
+import frog_import
+import ingest
+import money_map
 import notifications
 import notify_channels
 import onpage_checks
+import rag_export
+import rag_retrieve
+import rag_vector
+import report_brief
 import scheduler
+import scoring
 import system_health
 import tickets
-import deploy_checklist
 import url_migration
-import report_brief
-import money_map
 import war_log
-import decisions
-import frog_import
+from link_graph import summarize_links
 from ui.layout import (
     action_row,
     empty_state,
@@ -46,7 +46,7 @@ from ui.layout import (
     render_topbar,
 )
 from ui.nav import label_for
-from ui.theme import inject_theme, get_theme_mode, set_theme_mode
+from ui.theme import get_theme_mode, inject_theme, set_theme_mode
 
 st.set_page_config(
     page_title="SEO Data Studio",
@@ -161,7 +161,7 @@ _unread = notifications.list_for(project_id, unread_only=True) if project_id els
 _job_hint = ""
 _active_job = None
 try:
-    from crawler.worker import list_jobs, get_job
+    from crawler.worker import get_job, list_jobs
     jobs = list_jobs(project_id, limit=5)
     for j in jobs:
         if j.get("status") in ("running", "queued", "cancelling"):
@@ -589,7 +589,8 @@ elif nav == "ingest":
 # ===========================================================================
 elif nav == "crawler":
     import time as _time
-    from crawler.worker import start_job, get_job, cancel_job, list_jobs
+
+    from crawler.worker import cancel_job, get_job, list_jobs, start_job
 
     render_header("Site Crawler", "پیشرفت زنده · مراحل اجرا · نمودار نتایج", "فعال")
     st.caption("خزش در پس‌زمینه اجرا می‌شود. فقط روی سایت‌هایی که اجازه دارید.")
@@ -670,7 +671,7 @@ elif nav == "crawler":
         for i, (_, label) in enumerate(steps):
             with cols[i]:
                 if status == "failed" and i == 0:
-                    st.markdown(f"❌ **ناموفق**")
+                    st.markdown("❌ **ناموفق**")
                 elif i < active_i or status == "completed":
                     st.markdown(f"✅ **{label}**")
                 elif i == active_i:

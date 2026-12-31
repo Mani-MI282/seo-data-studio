@@ -1,7 +1,9 @@
 """Local system health checks — free, no external SaaS."""
 from __future__ import annotations
-from pathlib import Path
+
 import os
+from pathlib import Path
+
 
 def check(data_dir: Path) -> list[dict]:
     rows = []

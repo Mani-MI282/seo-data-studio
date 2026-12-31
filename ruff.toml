@@ -1,0 +1,39 @@
+# Ruff settings are explicit so that results do not depend on the ruff version defaults.
+# Rules: E4/E9 (import and runtime errors), F (pyflakes), I (import order).
+# Style rules (E501 line length, E701/E702 one-line statements) are not enforced:
+# formatting is handled by black.
+line-length = 120
+
+[lint]
+select = ["E4", "E9", "F", "I"]
+ignore = ["E501"]
+
+[lint.per-file-ignores]
+# Root-level compatibility shims: they re-export module names so old imports keep working.
+# Unused-import and star-import warnings are expected in these files.
+"ai_optional.py" = ["F401", "F403"]
+"analyze.py" = ["F401", "F403"]
+"compare_crawl.py" = ["F401", "F403"]
+"db.py" = ["F401", "F403"]
+"decisions.py" = ["F401", "F403"]
+"deploy_checklist.py" = ["F401", "F403"]
+"export.py" = ["F401", "F403"]
+"filters_tasks.py" = ["F401", "F403"]
+"frog_import.py" = ["F401", "F403"]
+"ingest.py" = ["F401", "F403"]
+"link_graph.py" = ["F401", "F403"]
+"money_map.py" = ["F401", "F403"]
+"notifications.py" = ["F401", "F403"]
+"notify_channels.py" = ["F401", "F403"]
+"onpage_checks.py" = ["F401", "F403"]
+"post_crawl.py" = ["F401", "F403"]
+"rag_export.py" = ["F401", "F403"]
+"rag_retrieve.py" = ["F401", "F403"]
+"rag_vector.py" = ["F401", "F403"]
+"report_brief.py" = ["F401", "F403"]
+"scheduler.py" = ["F401", "F403"]
+"scoring.py" = ["F401", "F403"]
+"system_health.py" = ["F401", "F403"]
+"tickets.py" = ["F401", "F403"]
+"url_migration.py" = ["F401", "F403"]
+"war_log.py" = ["F401", "F403"]

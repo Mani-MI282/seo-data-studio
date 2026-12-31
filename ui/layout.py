@@ -1,11 +1,11 @@
 """UI shell — native Streamlit only (no raw HTML content blocks)."""
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Optional
 
 import streamlit as st
 
-from .nav import WORKSPACES, ALL_NAV_IDS, label_for, workspace_for
+from .nav import ALL_NAV_IDS, WORKSPACES, label_for
 from .theme import get_theme_mode, set_theme_mode
 
 
@@ -134,7 +134,6 @@ def action_row(items: list[dict]) -> None:
     for i, it in enumerate(items, 1):
         title = str(it.get("title") or "")
         detail = str(it.get("detail") or "")
-        tone = it.get("tone") or "info"
         with st.container(border=True):
             a, b = st.columns([0.1, 0.9])
             with a:

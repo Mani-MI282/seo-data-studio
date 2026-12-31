@@ -1,9 +1,12 @@
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import pandas as pd
-import frog_import
+
 import decisions
+import frog_import
+
 
 def test_frog_detect_and_normalize():
     df = pd.DataFrame({

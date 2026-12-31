@@ -3,9 +3,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import pandas as pd
+
 from analyze import analyze, compare
 from export import excel, word
-from ingest import file_hash, guess, num
+from ingest import file_hash, num
 
 
 def test_file_hash():

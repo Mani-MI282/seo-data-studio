@@ -11,7 +11,6 @@ from fastapi.testclient import TestClient
 
 from services.paths import DATA_DIR
 
-
 # --- data location -----------------------------------------------------------
 
 def test_db_and_jobs_live_under_data_dir():
@@ -424,3 +423,19 @@ def test_demo_data_never_lands_in_a_real_project():
     db.save_snapshot(demo_pid, "[DEMO] x", "gsc", pd.DataFrame({"url": ["u"]}), "demo")
     real_rows = db.query("SELECT id FROM snapshots WHERE project=?", (real,))
     assert real_rows == []
+
+
+def test_aliases_have_no_duplicate_keys():
+    """A repeated key in the ALIASES literal silently drops the earlier entry."""
+    import ast
+    from collections import Counter
+    from pathlib import Path
+
+    tree = ast.parse((Path(__file__).resolve().parents[1] / "services" / "ingest.py").read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "ALIASES" for t in node.targets):
+            keys = [k.value for k in node.value.keys if isinstance(k, ast.Constant)]
+            dupes = [k for k, n in Counter(keys).items() if n > 1]
+            assert not dupes, f"duplicate ALIASES keys: {dupes}"
+            return
+    raise AssertionError("ALIASES literal not found")

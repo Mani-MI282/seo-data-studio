@@ -1,5 +1,6 @@
 """Screaming Frog CSV/XLSX column mapping → studio crawl-like frame."""
 from __future__ import annotations
+
 import pandas as pd
 
 # Frog header → internal

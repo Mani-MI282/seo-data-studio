@@ -1,9 +1,13 @@
 """Pipeline after successful crawl: tasks + RAG + report + email only."""
 from __future__ import annotations
+
 from pathlib import Path
 from typing import Any, Optional
+
 import pandas as pd
+
 import db
+import decisions
 import export
 import filters_tasks
 import notifications
@@ -11,7 +15,6 @@ import notify_channels
 import rag_export
 import scoring
 import war_log
-import decisions
 
 CRITICAL_FILTERS = ("http_4xx", "missing_title", "missing_h1", "thin_content")
 

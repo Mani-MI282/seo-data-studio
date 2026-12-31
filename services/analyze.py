@@ -1,5 +1,7 @@
 import pandas as pd
+
 from ingest import num
+
 
 def analyze(d,kind):
  d=d.copy(); out={}; issues=[]

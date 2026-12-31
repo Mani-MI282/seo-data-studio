@@ -7,8 +7,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.routes import health, projects, snapshots, tasks
 import services.db as db
+from api.routes import health, projects, snapshots, tasks
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

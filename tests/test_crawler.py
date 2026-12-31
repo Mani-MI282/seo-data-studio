@@ -1,5 +1,5 @@
-import sys
 import http.server
+import sys
 import threading
 from pathlib import Path
 
@@ -7,7 +7,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import crawler.engine as engine  # noqa: E402
-from crawler.engine import CrawlConfig, run_crawl, _normalize_url  # noqa: E402
+from crawler.engine import CrawlConfig, _normalize_url, run_crawl  # noqa: E402
 
 PAGES = {
     "/": "<html><head><title>Home Test</title></head><body><a href='/about'>about</a></body></html>",

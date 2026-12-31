@@ -1,6 +1,8 @@
 """Project war log entries stored as records kind=war_log."""
 from __future__ import annotations
+
 from typing import Callable
+
 
 def add_entry(project_id: int, title: str, body: str, add_record: Callable) -> None:
     add_record(project_id, "war_log", {"title": title, "body": body})
