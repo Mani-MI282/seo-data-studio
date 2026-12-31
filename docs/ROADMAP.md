@@ -11,7 +11,7 @@
 | رابط حرفه‌ای RTL + تم روشن/تاریک | ✅ |
 | منوی گروه‌بندی‌شده + هدر | ✅ |
 | داشبورد با کارت و داده واقعی | ✅ |
-| مدیریت پروژه (ایجاد + فهرست) | ✅ (ویرایش/آرشیو بعدی) |
+| مدیریت پروژه (ایجاد، ویرایش، آرشیو، حذف با تأیید) | ✅ (`services/projects.py`, `tests/test_projects.py`) |
 | مرکز ورود داده | ✅ (هسته قبلی حفظ شد) |
 | تحلیل / مقایسه / قوانین / پرونده URL | ✅ |
 | وظایف / بریف / آزمایش / دانش | ✅ |
@@ -32,26 +32,34 @@
 - README و Roadmap
 
 ## فاز ۲ — مدیریت پروژه‌ها و مرکز ورود داده
-- فیلدهای کامل پروژه (لوگو، نوع سایت، زبان، آستانه‌ها، exclude)
-- ویرایش / آرشیو / حذف با تأیید
-- تشخیص Encoding و جداکننده
-- Hash فایل تکراری
-- ذخیره الگوی نگاشت ستون
-- تاریخچه ورود و حذف یک نوبت
-- پیش‌نمایش اعتبارسنجی و دانلود ردیف‌های ردشده
+- ❌ فیلدهای کامل پروژه: نوع سایت، زبان و exclude ✅ (`services/projects.py`)؛ لوگو و آستانه‌ها ❌ هنوز نیست
+- ✅ ویرایش / آرشیو / حذف با تأیید (نام دقیق پروژه) — `services/projects.py`, `tests/test_projects.py`
+- ✅ تشخیص Encoding (UTF-8 و cp1256) و جداکننده — `services/ingest.py` (`_decode_text`, `read_file`)، `tests/test_hardening.py`
+- ✅ Hash فایل تکراری و «ثبت دوباره» — `services/ingest.py` (`find_duplicate_snapshot`)، `tests/test_hardening.py`
+- ✅ ذخیره الگوی نگاشت ستون به‌ازای پروژه — `services/projects.py` (`save_mapping`)، `tests/test_projects.py`
+- ✅ تاریخچه ورود و حذف یک نوبت — `services/projects.py` (`list_imports`, `delete_snapshot`)
+- ✅ پیش‌نمایش اعتبارسنجی و دانلود ردیف‌های ردشده — `services/ingest.py` (`split_rejected`)، `tests/test_projects.py`
+- ✅ جلوگیری از پردازش دوباره در rerun — `app.py` (`ingest_saved_hashes`)
 
 ## فاز ۳ — جدول‌های حرفه‌ای
-- فیلتر چندستونه، ذخیره فیلتر، فیلتر آماده
-- انتخاب ستون، Freeze URL، خروجی انتخاب‌شده
-- رنگ‌بندی شرطی
-- جست‌وجوی داخل جدول
+- ✅ فیلتر چندستونه (تا ۳ شرط، AND) — `domain/table_view.py`، `tests/test_table_view.py`
+- ✅ ذخیره فیلتر به‌ازای پروژه و حذف آن — `services/projects.py` (`save_view`)، `tests/test_table_tools_ui.py`
+- ✅ فیلتر آماده (کارت‌های خطا/بدون title/…) — `domain/filters_tasks.py` (از قبل)
+- ✅ انتخاب ستون نمایش — `ui/views/table_tools.py`
+- ✅ Freeze URL با `st.column_config(pinned=True)` — `ui/views/table_tools.py` (Streamlit 1.69 این گزینه را دارد)
+- ✅ خروجی CSV/Excel همان ردیف‌های فیلترشده و ستون‌های انتخاب‌شده — `app.py` (جدول صفحات خزش)
+- ❌ رنگ‌بندی شرطی: هنوز پیاده نشده
+- ✅ جست‌وجوی داخل جدول — `domain/table_view.py` (`filter_rows`)
+- ⚠️ ابزار جدول فعلاً فقط روی «جدول صفحات استخراج‌شده» خزش است؛ جدول‌های صفحه «تحلیل داده» هنوز از ابزار جدید استفاده نمی‌کنند
 
 ## فاز ۴ — خزشگر HTML
-- httpx + BeautifulSoup
-- Sitemap + لینک داخلی
-- robots.txt، Rate limit، Retry-After، 429
-- صف پردازش جدا از UI
-- ذخیره پیشرفت و کنترل زنده
+- ❌ httpx: موتور همچنان از `requests` استفاده می‌کند (`crawler/engine.py`)؛ تصمیم فعلی: تغییر کتابخانه لازم نیست
+- ✅ BeautifulSoup + Sitemap (defusedxml) + لینک داخلی — `crawler/engine.py`
+- ✅ robots.txt و Rate limit (`delay_seconds`) — `crawler/engine.py`
+- ✅ 429 و Retry-After: صبر طبق هدر (ثانیه یا HTTP-date، سقف ۱۲۰ ثانیه)، یک تلاش مجدد — `crawler/engine.py` (`parse_retry_after`)، `tests/test_crawl_backoff.py`
+- ✅ صف پردازش جدا از UI (worker پس‌زمینه) و لغو job — `crawler/worker.py` (`cancel_job`)
+- ✅ ذخیره پیشرفت در `data/jobs/` و نمایش زنده
+- ❌ مراحل نام‌دار پیشرفت (صف، fetch، parse، ذخیره): هنوز فقط شمارش صفحه نمایش داده می‌شود
 
 ## فاز ۵ — خزش آزمایشی و استخراج اختصاصی
 - تست ۵/۱۰/۲۰ صفحه

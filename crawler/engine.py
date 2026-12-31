@@ -12,11 +12,14 @@ Polite HTML site crawler for SEO Data Studio.
 
 from __future__ import annotations
 
+import email.utils
 import json
+import math
 import re
 import time
 from collections import deque
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Callable, Optional
 from urllib.parse import urldefrag, urljoin, urlparse, urlsplit, urlunparse
 from urllib.robotparser import RobotFileParser
@@ -66,6 +69,51 @@ class CrawlResult:
 
     def pages_dataframe_rows(self) -> list[dict]:
         return list(self.pages)
+
+
+MAX_RETRY_WAIT = 120.0  # never sleep longer than this for one 429, whatever the server asks
+DEFAULT_429_WAIT = 3.0
+
+
+def parse_retry_after(value, now: float | None = None) -> float | None:
+    """Seconds to wait for a Retry-After header (delta-seconds or HTTP-date).
+
+    Returns None when the header is missing or invalid, and clamps the result to
+    0..MAX_RETRY_WAIT. A date in the past means "retry now" (0).
+    """
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        seconds = float(text)
+    except ValueError:
+        try:
+            when = email.utils.parsedate_to_datetime(text)
+        except (TypeError, ValueError, IndexError):
+            return None
+        if when is None:
+            return None
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        current = datetime.fromtimestamp(time.time() if now is None else now, timezone.utc)
+        seconds = (when - current).total_seconds()
+    if not math.isfinite(seconds):
+        return None
+    return min(max(seconds, 0.0), MAX_RETRY_WAIT)
+
+
+def _wait(seconds: float) -> None:
+    """Single place where the crawler sleeps for politeness/backoff (monkeypatched in tests)."""
+    time.sleep(seconds)
+
+
+def _backoff_seconds(retry_after_header, delay_seconds: float) -> float:
+    wait = parse_retry_after(retry_after_header)
+    if wait is None:
+        wait = max(delay_seconds * 3, DEFAULT_429_WAIT)
+    return min(max(wait, delay_seconds), MAX_RETRY_WAIT)
 
 
 def _normalize_url(url: str, strip_query: bool = False) -> str:
@@ -411,7 +459,14 @@ def _fetch_html(
                 final_url = page.url
                 html = page.content()
                 browser.close()
-            meta = {"redirect_hops": 0, "headers_captured": 0, "hdr_hsts": "", "hdr_csp": "", "hdr_xcto": ""}
+            meta = {
+                "redirect_hops": 0,
+                "headers_captured": 0,
+                "hdr_hsts": "",
+                "hdr_csp": "",
+                "hdr_xcto": "",
+                "retry_after": "",
+            }
             return status, final_url, html, "text/html", (_t.time() - t0) * 1000, meta
         except Exception:
             # fallback to HTTP
@@ -428,6 +483,7 @@ def _fetch_html(
         "hdr_hsts": resp.headers.get("Strict-Transport-Security", ""),
         "hdr_csp": resp.headers.get("Content-Security-Policy", ""),
         "hdr_xcto": resp.headers.get("X-Content-Type-Options", ""),
+        "retry_after": resp.headers.get("Retry-After", ""),
     }
     return resp.status_code, final_url, html, ctype, elapsed, meta
 
@@ -488,6 +544,7 @@ def run_crawl(
         result.events.append(f"Sitemap: {len(seen)} URL در صف اولیه")
 
     errors = 0
+    retried_429: set[str] = set()
     t0 = time.time()
 
     while queue and len(result.pages) < cfg.max_pages:
@@ -506,6 +563,14 @@ def run_crawl(
             status_code, final_raw, html, ctype, elapsed, fetch_meta = _fetch_html(
                 session, url, cfg.timeout, bool(getattr(cfg, "render_js", False))
             )
+            if status_code == 429 and url not in retried_429:
+                # First 429 for this URL: wait as the server asked, then retry the same URL once.
+                retried_429.add(url)
+                wait = _backoff_seconds(fetch_meta.get("retry_after"), cfg.delay_seconds)
+                result.events.append(f"429 در {url}: انتظار {wait:.0f} ثانیه و تلاش مجدد")
+                _wait(wait)
+                queue.appendleft((url, depth))
+                continue
             final_url = _normalize_url(final_raw, cfg.strip_query)
 
             page, link_rows, image_rows, discovered = _extract_page(
@@ -518,8 +583,9 @@ def run_crawl(
             result.images.extend(image_rows)
 
             if status_code == 429:
-                result.events.append("پاسخ 429 — افزایش تأخیر")
-                time.sleep(max(cfg.delay_seconds * 3, 3))
+                wait = _backoff_seconds(fetch_meta.get("retry_after"), cfg.delay_seconds)
+                result.events.append(f"پاسخ 429 دوباره — انتظار {wait:.0f} ثانیه")
+                _wait(wait)
             elif status_code == 403:
                 errors += 1
                 result.events.append(f"403: {url}")
