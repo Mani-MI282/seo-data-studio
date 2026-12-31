@@ -59,7 +59,8 @@
 - ✅ 429 و Retry-After: صبر طبق هدر (ثانیه یا HTTP-date، سقف ۱۲۰ ثانیه)، یک تلاش مجدد — `crawler/engine.py` (`parse_retry_after`)، `tests/test_crawl_backoff.py`
 - ✅ صف پردازش جدا از UI (worker پس‌زمینه) و لغو job — `crawler/worker.py` (`cancel_job`)
 - ✅ ذخیره پیشرفت در `data/jobs/` و نمایش زنده
-- ❌ مراحل نام‌دار پیشرفت (صف، fetch، parse، ذخیره): هنوز فقط شمارش صفحه نمایش داده می‌شود
+- ✅ مراحل واقعی job در JSON: `queue` → `fetch` → `parse` → `save` → `done` (یا `failed`) — `crawler/engine.py` (`on_stage`)، `crawler/worker.py`، `tests/test_job_stages.py`
+- ℹ️ موتور HTTP همچنان `requests` است؛ httpx در این فاز عوض نشده
 
 ## فاز ۵ — خزش آزمایشی و استخراج اختصاصی
 - تست ۵/۱۰/۲۰ صفحه

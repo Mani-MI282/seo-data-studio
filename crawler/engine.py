@@ -492,7 +492,15 @@ def run_crawl(
     cfg: CrawlConfig,
     on_progress: Optional[Callable[[dict], None]] = None,
     should_stop: Optional[Callable[[], bool]] = None,
+    on_stage: Optional[Callable[[str], None]] = None,
 ) -> CrawlResult:
+    """Crawl and report progress. `on_stage` receives "fetch" before each HTTP request and
+    "parse" before each page is parsed, so a job can show where it is right now."""
+
+    def stage(name: str) -> None:
+        if on_stage:
+            on_stage(name)
+
     result = CrawlResult()
     start = _normalize_url(cfg.start_url, cfg.strip_query)
     if not start.startswith("http"):
@@ -560,6 +568,7 @@ def run_crawl(
             continue
 
         try:
+            stage("fetch")
             status_code, final_raw, html, ctype, elapsed, fetch_meta = _fetch_html(
                 session, url, cfg.timeout, bool(getattr(cfg, "render_js", False))
             )
@@ -573,6 +582,7 @@ def run_crawl(
                 continue
             final_url = _normalize_url(final_raw, cfg.strip_query)
 
+            stage("parse")
             page, link_rows, image_rows, discovered = _extract_page(
                 url, final_url, status_code, elapsed, html, ctype, cfg, base_host
             )

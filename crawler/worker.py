@@ -169,6 +169,7 @@ def start_job(project_id: int, cfg_dict: dict, patterns: Optional[list] = None) 
         "id": job_id,
         "project_id": project_id,
         "status": "queued",
+        "stage": "queue",
         "start_url": cfg_dict.get("start_url"),
         "config": cfg_dict,
         "patterns": patterns or [],
@@ -207,6 +208,7 @@ def _run(job_id: str) -> None:
     if not job:
         return
     job["status"] = "running"
+    job["stage"] = "fetch"
     _write(job_id, job)
 
     try:
@@ -233,8 +235,12 @@ def _run(job_id: str) -> None:
             j = _read(job_id)
             return bool(j and j.get("cancel"))
 
-        result = run_crawl(cfg, on_progress=on_progress, should_stop=should_stop)
+        def on_stage(name: str) -> None:
+            _update(job_id, lambda j: j.__setitem__("stage", name))
 
+        result = run_crawl(cfg, on_progress=on_progress, should_stop=should_stop, on_stage=on_stage)
+
+        _update(job_id, lambda j: j.__setitem__("stage", "save"))
         j = _read(job_id) or job
         j["status"] = "cancelled" if j.get("cancel") else "completed"
         j["finished"] = time.strftime("%Y-%m-%dT%H:%M:%S")
@@ -244,6 +250,7 @@ def _run(job_id: str) -> None:
         j["stats"] = result.stats
         j["stopped_reason"] = result.stopped_reason
         j["events"] = (j.get("events") or []) + result.events[-30:]
+        j["stage"] = "done"
         _write(job_id, j)
         try:
             import services.notifications as notifications
@@ -281,6 +288,7 @@ def _run(job_id: str) -> None:
     except Exception as e:
         j = _read(job_id) or job
         j["status"] = "failed"
+        j["stage"] = "failed"
         j["error"] = str(e)
         j["finished"] = time.strftime("%Y-%m-%dT%H:%M:%S")
         _write(job_id, j)

@@ -97,6 +97,17 @@ def render_header(project_name, subtitle="", badge="", badge_kind="info"):
         st.info(badge) if badge_kind == "info" else st.warning(badge)
 
 
+# Persian labels for the real stages written by crawler.worker / crawler.engine.
+JOB_STAGE_LABELS = {
+    "queue": "در صف",
+    "fetch": "دریافت صفحه",
+    "parse": "تحلیل HTML",
+    "save": "ذخیره نتایج",
+    "done": "تمام",
+    "failed": "ناموفق",
+}
+
+
 def render_job_dock(job: Optional[dict]) -> None:
     if not job:
         return
@@ -107,7 +118,9 @@ def render_job_dock(job: Optional[dict]) -> None:
     done = prog.get("done") or 0
     total = (job.get("config") or {}).get("max_pages") or 0
     url = (prog.get("url") or job.get("start_url") or "")[:100]
-    st.info(f"خزش {status}: {done}/{total or '—'} — {url}")
+    stage = JOB_STAGE_LABELS.get(job.get("stage") or "", "")
+    stage_part = f" · مرحله: {stage}" if stage else ""
+    st.info(f"خزش {status}: {done}/{total or '—'}{stage_part} — {url}")
 
 
 def page_title(title: str, caption: str = "") -> None:
