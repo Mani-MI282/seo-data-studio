@@ -1,0 +1,15 @@
+# Optional extras. NOT installed in the default Docker image.
+# Enable them with: docker compose build --build-arg INSTALL_OPTIONAL=1
+# or locally with: pip install -r requirements-optional.txt
+
+# Redis job queue (used only when REDIS_URL is set and the with-redis profile runs)
+redis>=5.0,<6
+
+# Structured logging
+structlog>=24.4,<26
+
+# Analytics on large files
+duckdb>=1.1,<2
+
+# Browser rendering is heavy and not included. If you need it:
+# playwright>=1.48,<2   (then run: python -m playwright install chromium)
