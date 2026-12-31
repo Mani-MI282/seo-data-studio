@@ -1201,6 +1201,25 @@ elif nav == "rules":
             dict(title=title, col=col, op=op, val=val, priority=priority, action=action),
         )
         st.rerun()
+    st.markdown("### قوانین آماده → تسک")
+    from domain import rules as ready_rules
+
+    ready_key = st.selectbox(
+        "قانون",
+        list(ready_rules.RULES),
+        format_func=lambda k: ready_rules.RULES[k]["label"],
+        key="ready_rule",
+    )
+    ready = ready_rules.build_tasks(d, ready_key, db.records(project_id, "task"))
+    if ready["status"] != "ok":
+        st.info(f"{ready['reason']}: این داده ستون لازم را ندارد، پس تسکی ساخته نمی‌شود.")
+    else:
+        st.caption(f"{len(ready['tasks'])} تسک جدید · {ready['skipped_duplicates']} مورد تکراری رد شد")
+        if st.button("ساخت تسک‌ها از این قانون", disabled=not ready["tasks"], key="ready_make"):
+            for t in ready["tasks"]:
+                db.add_record(project_id, "task", t)
+            notifications.add(project_id, "تسک از قانون ساخته شد", f"{len(ready['tasks'])} تسک", "success")
+            st.rerun()
     rules = db.records(project_id, "rule")
     tables = {}
     for r in rules:
