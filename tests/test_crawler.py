@@ -109,7 +109,7 @@ def test_fetch_html_counts_redirect_hops_and_reads_security_headers(monkeypatch)
         import requests
 
         session = requests.Session()
-        status, final_url, html, ctype, _elapsed, meta = engine._fetch_html(
+        status, final_url, _html, _ctype, _elapsed, meta = engine._fetch_html(
             session, f"http://127.0.0.1:{port}/start", 5.0, False
         )
     finally:
