@@ -240,6 +240,7 @@ def _extract_page(
         "title": "",
         "meta": "",
         "h1": "",
+        "h1_count": 0,
         "h2": "",
         "h3": "",
         "canonical": "",
@@ -248,6 +249,7 @@ def _extract_page(
         "internal_links": 0,
         "external_links": 0,
         "images": 0,
+        "images_no_alt": 0,
         "schema_types": "",
         "depth": 0,
     }
@@ -276,6 +278,8 @@ def _extract_page(
         for tag, key in [("h1", "h1"), ("h2", "h2"), ("h3", "h3")]:
             nodes = soup.find_all(tag)
             page[key] = " | ".join(n.get_text(strip=True) for n in nodes[:5] if n.get_text(strip=True))
+            if tag == "h1":
+                page["h1_count"] = len(nodes)
 
     if cfg.extract_canonical:
         can = soup.find("link", attrs={"rel": re.compile("canonical", re.I)})
@@ -329,6 +333,8 @@ def _extract_page(
                 continue
             abs_src = urljoin(final_url, src)
             page["images"] += 1
+            if not (img.get("alt") or "").strip():
+                page["images_no_alt"] += 1
             image_rows.append(
                 {
                     "page": final_url,
