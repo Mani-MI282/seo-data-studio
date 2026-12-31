@@ -11,7 +11,7 @@
 | رابط حرفه‌ای RTL + تم روشن/تاریک | ✅ |
 | منوی گروه‌بندی‌شده + هدر | ✅ |
 | داشبورد با کارت و داده واقعی | ✅ |
-| مدیریت پروژه (ایجاد + فهرست) | ✅ (ویرایش/آرشیو بعدی) |
+| مدیریت پروژه (ایجاد، ویرایش، آرشیو، حذف با تأیید) | ✅ (`services/projects.py`, `tests/test_projects.py`) |
 | مرکز ورود داده | ✅ (هسته قبلی حفظ شد) |
 | تحلیل / مقایسه / قوانین / پرونده URL | ✅ |
 | وظایف / بریف / آزمایش / دانش | ✅ |
@@ -32,13 +32,14 @@
 - README و Roadmap
 
 ## فاز ۲ — مدیریت پروژه‌ها و مرکز ورود داده
-- فیلدهای کامل پروژه (لوگو، نوع سایت، زبان، آستانه‌ها، exclude)
-- ویرایش / آرشیو / حذف با تأیید
-- تشخیص Encoding و جداکننده
-- Hash فایل تکراری
-- ذخیره الگوی نگاشت ستون
-- تاریخچه ورود و حذف یک نوبت
-- پیش‌نمایش اعتبارسنجی و دانلود ردیف‌های ردشده
+- ❌ فیلدهای کامل پروژه: نوع سایت، زبان و exclude ✅ (`services/projects.py`)؛ لوگو و آستانه‌ها ❌ هنوز نیست
+- ✅ ویرایش / آرشیو / حذف با تأیید (نام دقیق پروژه) — `services/projects.py`, `tests/test_projects.py`
+- ✅ تشخیص Encoding (UTF-8 و cp1256) و جداکننده — `services/ingest.py` (`_decode_text`, `read_file`)، `tests/test_hardening.py`
+- ✅ Hash فایل تکراری و «ثبت دوباره» — `services/ingest.py` (`find_duplicate_snapshot`)، `tests/test_hardening.py`
+- ✅ ذخیره الگوی نگاشت ستون به‌ازای پروژه — `services/projects.py` (`save_mapping`)، `tests/test_projects.py`
+- ✅ تاریخچه ورود و حذف یک نوبت — `services/projects.py` (`list_imports`, `delete_snapshot`)
+- ✅ پیش‌نمایش اعتبارسنجی و دانلود ردیف‌های ردشده — `services/ingest.py` (`split_rejected`)، `tests/test_projects.py`
+- ✅ جلوگیری از پردازش دوباره در rerun — `app.py` (`ingest_saved_hashes`)
 
 ## فاز ۳ — جدول‌های حرفه‌ای
 - فیلتر چندستونه، ذخیره فیلتر، فیلتر آماده

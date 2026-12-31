@@ -30,6 +30,7 @@ import services.ops.deploy_checklist as deploy_checklist
 import services.ops.report_brief as report_brief
 import services.ops.tickets as tickets
 import services.ops.url_migration as url_migration
+import services.projects as project_store
 import services.rag.rag_export as rag_export
 import services.rag.rag_retrieve as rag_retrieve
 import services.rag.rag_vector as rag_vector
@@ -70,17 +71,20 @@ if "theme_mode" not in st.session_state:
 # ---------------------------------------------------------------------------
 # Projects
 # ---------------------------------------------------------------------------
-projects = db.query("SELECT * FROM projects ORDER BY id DESC")
+projects = project_store.list_active()
 
 # Handle pending project creation from sidebar form
 if "_pending_project" in st.session_state:
     pending = st.session_state.pop("_pending_project")
-    db.execute(
-        "INSERT INTO projects(name,domain,client,created) VALUES(?,?,?,?)",
-        (pending["name"], pending["domain"], pending["client"], db.now()),
-    )
+    try:
+        project_store.create_project(pending["name"], pending.get("domain", ""), pending.get("client", ""))
+    except ValueError as e:
+        st.session_state["_project_error"] = str(e)
     st.rerun()
 
+_project_error = st.session_state.pop("_project_error", None)
+if _project_error:
+    st.sidebar.error(_project_error)
 active_project = st.session_state.get("active_project")
 if projects and active_project not in [r["id"] for r in projects]:
     active_project = projects[0]["id"]
@@ -425,17 +429,95 @@ if nav == "dashboard":
 # PROJECTS MANAGEMENT (Phase 1 shell — edit/archive later)
 # ===========================================================================
 elif nav == "projects":
-    render_header("مدیریت پروژه‌ها", "پروژه‌های مستقل؛ داده‌ها ترکیب نمی‌شوند", "فاز ۱")
+    render_header("مدیریت پروژه‌ها", "پروژه‌های مستقل؛ داده‌ها ترکیب نمی‌شوند", "فاز ۲")
     page_title("فهرست پروژه‌ها")
-    st.dataframe(
-        pd.DataFrame(projects)[["id", "name", "domain", "client", "created"]],
-        use_container_width=True,
-        hide_index=True,
-    )
-    st.info(
-        "ایجاد پروژه از منوی کناری انجام می‌شود. ویرایش، آرشیو و حذف امن در فازهای بعدی "
-        "با تأیید کاربر و بکاپ اضافه خواهد شد."
-    )
+    all_projects = project_store.list_all()
+    if not all_projects:
+        empty_state("هنوز پروژه‌ای ندارید", "از منوی کناری «پروژه جدید» را بسازید")
+    else:
+        st.dataframe(
+            pd.DataFrame(all_projects)[
+                ["id", "name", "domain", "client", "site_type", "language", "archived", "created"]
+            ],
+            use_container_width=True,
+            hide_index=True,
+        )
+        ids = [p["id"] for p in all_projects]
+        labels = {p["id"]: f"{p['name']}{' (بایگانی)' if p['archived'] else ''}" for p in all_projects}
+        pm_id = st.selectbox("پروژه برای ویرایش", ids, format_func=lambda x: labels[x], key="pm_select")
+        target = project_store.get_project(pm_id)
+        st.markdown("### ویرایش پروژه")
+        site_labels = {
+            "": "نامشخص",
+            "blog": "وبلاگ",
+            "ecommerce": "فروشگاهی",
+            "corporate": "شرکتی",
+            "news": "خبری",
+            "other": "سایر",
+        }
+        lang_labels = {"fa": "فارسی", "en": "انگلیسی", "ar": "عربی", "mixed": "ترکیبی"}
+        with st.form(f"edit_project_{pm_id}"):
+            e_name = st.text_input("نام پروژه", value=target["name"])
+            e_domain = st.text_input("دامنه", value=target.get("domain") or "", placeholder="example.com")
+            e_client = st.text_input("کارفرما", value=target.get("client") or "")
+            e_site = st.selectbox(
+                "نوع سایت",
+                project_store.SITE_TYPES,
+                index=project_store.SITE_TYPES.index(target.get("site_type") or ""),
+                format_func=lambda x: site_labels.get(x, x),
+            )
+            e_lang = st.selectbox(
+                "زبان اصلی",
+                project_store.LANGUAGES,
+                index=project_store.LANGUAGES.index(target.get("language") or "fa"),
+                format_func=lambda x: lang_labels.get(x, x),
+            )
+            e_excl = st.text_area(
+                "الگوهای حذف از خزش (هر خط یک مسیر، مثل /cart/*)",
+                value=target.get("exclude_patterns") or "",
+                help="ذخیره می‌شود؛ موتور خزش در نسخه‌های بعدی از آن استفاده می‌کند.",
+            )
+            if st.form_submit_button("ذخیره تغییرات", type="primary"):
+                try:
+                    project_store.update_project(
+                        pm_id,
+                        name=e_name,
+                        domain=e_domain,
+                        client=e_client,
+                        site_type=e_site,
+                        language=e_lang,
+                        exclude_patterns=e_excl,
+                    )
+                    st.success("تغییرات ذخیره شد.")
+                    st.rerun()
+                except ValueError as err:
+                    st.error(str(err))
+
+        col_arch, _ = st.columns([1, 2])
+        with col_arch:
+            if target["archived"]:
+                if st.button("بازگردانی از بایگانی", key=f"unarch_{pm_id}", use_container_width=True):
+                    project_store.set_archived(pm_id, False)
+                    st.rerun()
+            elif st.button("بایگانی پروژه", key=f"arch_{pm_id}", use_container_width=True):
+                project_store.set_archived(pm_id, True)
+                st.session_state.pop("active_project", None)
+                st.rerun()
+            st.caption("بایگانی داده را پاک نمی‌کند؛ پروژه از فهرست فعال پنهان می‌شود.")
+
+        with st.expander("حذف دائمی پروژه (برگشت‌ناپذیر)"):
+            st.warning(
+                "همه Snapshotها، رکوردها و الگوهای نگاشت این پروژه حذف می‌شود. "
+                "برای تأیید، نام دقیق پروژه را تایپ کنید."
+            )
+            del_confirm = st.text_input("نام پروژه برای تأیید", key=f"del_confirm_{pm_id}")
+            if st.button("حذف دائمی این پروژه", type="primary", key=f"del_btn_{pm_id}"):
+                try:
+                    project_store.delete_project(pm_id, del_confirm)
+                    st.session_state.pop("active_project", None)
+                    st.rerun()
+                except ValueError as err:
+                    st.error(str(err))
 
 # ===========================================================================
 # INGEST
@@ -522,6 +604,17 @@ elif nav == "ingest":
 
                     guess = ingest.guess(raw.columns)
                     opts = [""] + list(raw.columns)
+                    templates = project_store.list_mappings(project_id)
+                    tpl_labels = {t["id"]: t["name"] for t in templates}
+                    tpl_choice = st.selectbox(
+                        "الگوی ذخیره‌شده این پروژه",
+                        [None] + [t["id"] for t in templates],
+                        format_func=lambda x: "بدون الگو" if x is None else tpl_labels[x],
+                        key=f"tpl_{i}",
+                    )
+                    base = dict(guess)
+                    if tpl_choice is not None:
+                        base.update(next(t["mapping"] for t in templates if t["id"] == tpl_choice))
                     mapping = {}
                     with st.expander("۳ — نگاشت ستون‌ها (خودکار + اصلاح دستی)", expanded=True):
                         mcols = st.columns(3)
@@ -531,9 +624,24 @@ elif nav == "ingest":
                                 mapping[k] = st.selectbox(
                                     k,
                                     opts,
-                                    index=opts.index(guess[k]) if guess[k] in opts else 0,
-                                    key=f"m{i}_{k}",
+                                    index=opts.index(base[k]) if base.get(k) in opts else 0,
+                                    key=f"m{i}_{k}_{tpl_choice}",
                                 )
+                    tpl_c1, tpl_c2 = st.columns([2, 1])
+                    with tpl_c1:
+                        tpl_name = st.text_input(
+                            "نام این نگاشت برای استفاده بعدی",
+                            key=f"tpl_name_{i}",
+                            placeholder="مثلاً اسکرینمینگ فروشگاه",
+                        )
+                    with tpl_c2:
+                        st.write("")
+                        if st.button("ذخیره به‌عنوان الگو", key=f"tpl_save_{i}", use_container_width=True):
+                            try:
+                                project_store.save_mapping(project_id, tpl_name, mapping)
+                                st.success("الگو ذخیره شد.")
+                            except ValueError as err:
+                                st.error(str(err))
 
                     do_clean = st.checkbox("پاک‌سازی فاصله و ی/ک فارسی", value=True, key=f"clean{i}")
                     progress.progress(70, text="نرمال‌سازی…")
@@ -553,7 +661,20 @@ elif nav == "ingest":
                         continue
 
                     mapped_n = len([c for c in d.columns if c])
-                    st.success(f"آماده ثبت: **{len(d)}** ردیف · **{mapped_n}** ستون نگاشت‌شده")
+                    d, rejected = ingest.split_rejected(d, kind)
+                    st.success(
+                        f"آماده ثبت: **{len(d)}** ردیف معتبر · **{mapped_n}** ستون نگاشت‌شده · "
+                        f"**{len(rejected)}** ردیف ردشده"
+                    )
+                    if len(rejected):
+                        st.warning("ردیف‌های ردشده ذخیره نمی‌شوند. فایل را اصلاح کنید یا فهرست آن‌ها را دانلود کنید.")
+                        st.download_button(
+                            "دانلود ردیف‌های ردشده (CSV)",
+                            rejected.to_csv(index=False).encode("utf-8-sig"),
+                            file_name=f"rejected-{f.name.rsplit('.', 1)[0]}.csv",
+                            mime="text/csv",
+                            key=f"rej_dl_{i}",
+                        )
                     st.dataframe(d.head(10), use_container_width=True, height=200)
 
                     progress.progress(90, text="آماده ذخیره")
@@ -564,6 +685,7 @@ elif nav == "ingest":
                             type="primary",
                             key=f"save{i}",
                             use_container_width=True,
+                            disabled=len(d) == 0,
                         )
                     with save_col2:
                         st.caption("داده نگاشت‌شده در دیتابیس پروژه ذخیره می‌شود و بعد از Refresh باقی می‌ماند.")
@@ -586,6 +708,30 @@ elif nav == "ingest":
                 except Exception as e:
                     progress.progress(100, text="خطا")
                     st.error(f"خطا در پردازش فایل: {e}")
+
+    st.markdown("### تاریخچه ورودهای این پروژه")
+    history = project_store.list_imports(project_id)
+    if not history:
+        st.caption("هنوز داده‌ای برای این پروژه ثبت نشده است.")
+    else:
+        st.dataframe(
+            pd.DataFrame(history)[["id", "name", "kind", "created"]],
+            use_container_width=True,
+            hide_index=True,
+        )
+        hist_labels = {h["id"]: f"#{h['id']} · {h['name']} · {h['created']}" for h in history}
+        hist_pick = st.selectbox(
+            "نوبت ورود برای حذف",
+            [h["id"] for h in history],
+            format_func=lambda x: hist_labels[x],
+            key="hist_del_sel",
+        )
+        if st.checkbox("حذف این نوبت را تأیید می‌کنم", key="hist_del_ok"):
+            if st.button("حذف نوبت ورود", type="primary", key="hist_del_btn"):
+                picked = next(h for h in history if h["id"] == hist_pick)
+                project_store.delete_snapshot(project_id, hist_pick)
+                st.session_state.get("ingest_saved_hashes", set()).discard(picked.get("digest"))
+                st.rerun()
 
 # ===========================================================================
 # CRAWLER

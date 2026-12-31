@@ -74,6 +74,16 @@ def _migrate(c):
             "WHERE digest IS NULL AND instr(filename, '#sha256:') > 0"
         )
     c.execute("CREATE INDEX IF NOT EXISTS idx_snapshots_digest ON snapshots(project, digest)")
+    # Project profile columns (phase 2). Added only when missing, so old databases upgrade in place.
+    pcols = {r["name"] for r in c.execute("PRAGMA table_info(projects)").fetchall()}
+    for col, ddl in (
+        ("site_type", "TEXT DEFAULT ''"),
+        ("language", "TEXT DEFAULT 'fa'"),
+        ("exclude_patterns", "TEXT DEFAULT ''"),
+        ("archived", "INTEGER DEFAULT 0"),
+    ):
+        if col not in pcols:
+            c.execute(f"ALTER TABLE projects ADD COLUMN {col} {ddl}")
 
 
 def save_snapshot(p, name, kind, df, filename, digest=None):

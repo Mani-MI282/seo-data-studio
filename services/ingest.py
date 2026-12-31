@@ -1,6 +1,7 @@
 import codecs
 import csv
 import hashlib
+import re
 from io import BytesIO, StringIO
 
 import pandas as pd
@@ -107,6 +108,31 @@ def clean(df):
     for c in d.select_dtypes(include=["object", "string"]).columns:
         d[c] = d[c].astype(str).str.strip().str.replace("ي", "ی", regex=False).str.replace("ك", "ک", regex=False)
     return d
+
+
+URL_KINDS = {"screaming_frog", "crawl", "broken", "backlinks", "links"}
+_URL_OK = re.compile(r"^(https?://|/)\S+$", re.IGNORECASE)
+
+
+def split_rejected(d: pd.DataFrame, kind: str):
+    """Split normalized rows into (valid, rejected) for URL-based sources.
+
+    A row is rejected when its `url` is empty or is not an absolute http(s) URL or a
+    root-relative path. Rejected rows get a Persian `دلیل رد` column so they can be
+    downloaded and fixed in the source file. Non-URL sources (e.g. GSC queries) pass through.
+    """
+    if kind not in URL_KINDS or "url" not in d.columns:
+        return d, d.iloc[0:0].assign(**{"دلیل رد": pd.Series(dtype=object)})
+    urls = d["url"].astype(str).str.strip()
+    reason = pd.Series("", index=d.index, dtype=object)
+    reason[urls == ""] = "URL خالی است"
+    bad = (urls != "") & ~urls.str.match(_URL_OK)
+    reason[bad] = "URL معتبر نیست (باید با http:// یا https:// یا / شروع شود)"
+    rejected_mask = reason != ""
+    valid = d[~rejected_mask].copy()
+    rejected = d[rejected_mask].copy()
+    rejected["دلیل رد"] = reason[rejected_mask]
+    return valid, rejected
 
 
 def file_hash(data: bytes) -> str:
