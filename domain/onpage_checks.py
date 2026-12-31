@@ -23,6 +23,17 @@ def _text(series: pd.Series) -> pd.Series:
     return series.fillna("").astype(str).str.strip().where(lambda s: ~s.isin(_EMPTY), "")
 
 
+def _norm_url(url: str) -> str:
+    """Compare URLs without fragment and without a trailing slash on the path."""
+    from urllib.parse import urlsplit, urlunsplit
+
+    if not url:
+        return ""
+    parts = urlsplit(url.strip())
+    path = parts.path.rstrip("/") or "/"
+    return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), path, parts.query, ""))
+
+
 def _html_pages(df: pd.DataFrame) -> pd.DataFrame:
     """Only 2xx pages are checked; redirects and errors have no usable title or meta."""
     if "status" not in df.columns:
@@ -84,7 +95,7 @@ def analyze_onpage(df: pd.DataFrame | None) -> dict[str, Any]:
         checks.append(_result("title_duplicate", "Title تکراری بین صفحات", "high",
                               urls_of((ln > 0) & t.duplicated(keep=False)), total))
     else:
-        checks.append(_not_evaluable("title_short", "Title کوتاه", "ستون title در داده نیست"))
+        checks.append(_not_evaluable("title_short", f"Title کوتاه‌تر از {TITLE_MIN} کاراکتر", "ستون title در داده نیست"))
 
     # --- Meta description ---
     if "meta" in pages.columns:
@@ -107,7 +118,7 @@ def analyze_onpage(df: pd.DataFrame | None) -> dict[str, Any]:
         checks.append(_result("h1_multiple", "بیش از یک H1 در صفحه", "medium",
                               urls_of(c > 1), total))
     else:
-        checks.append(_not_evaluable("h1_multiple", "بیش از یک H1", "ستون h1_count در داده نیست"))
+        checks.append(_not_evaluable("h1_multiple", "بیش از یک H1 در صفحه", "ستون h1_count در داده نیست"))
 
     # --- Images without alt text ---
     if "images_no_alt" in pages.columns:
@@ -115,7 +126,36 @@ def analyze_onpage(df: pd.DataFrame | None) -> dict[str, Any]:
         checks.append(_result("images_no_alt", "صفحه با تصویر بدون alt", "medium",
                               urls_of(na > 0), total))
     else:
-        checks.append(_not_evaluable("images_no_alt", "تصویر بدون alt",
+        checks.append(_not_evaluable("images_no_alt", "صفحه با تصویر بدون alt",
                                      "ستون images_no_alt در داده نیست (خزش بدون استخراج تصویر)"))
 
+    # --- Canonical pointing away from the page itself ---
+    if "canonical" in pages.columns:
+        can = _text(pages["canonical"])
+        own = pages["final_url"] if "final_url" in pages.columns else pages.get("url", can)
+        own = own.fillna("").astype(str)
+        mismatch = (can != "") & (can.map(_norm_url) != own.map(_norm_url))
+        checks.append(_result("canonical_mismatch", "Canonical به صفحه دیگری اشاره می‌کند", "medium",
+                              urls_of(mismatch), total))
+    else:
+        checks.append(_not_evaluable("canonical_mismatch", "Canonical ناهماهنگ", "ستون canonical در داده نیست"))
+
     return {"checks": checks, "pages": total}
+
+
+_STATUS_FA = {"ok": "پاس", "issue": "نیاز به اصلاح", "not_evaluable": "قابل ارزیابی نیست"}
+_SEVERITY_FA = {"high": "بالا", "medium": "متوسط", "low": "پایین", "info": "—"}
+
+
+def checks_table(result: dict[str, Any]) -> list[dict[str, Any]]:
+    """Rows for display: Persian labels, count as text, sample URLs joined."""
+    rows = []
+    for c in result.get("checks", []):
+        rows.append({
+            "بررسی": c["label"],
+            "وضعیت": _STATUS_FA.get(c["status"], c["status"]),
+            "شدت": _SEVERITY_FA.get(c["severity"], c["severity"]),
+            "تعداد": "—" if c["count"] is None else f"{c['count']} از {c['total']}",
+            "نمونه URL": "\n".join(c["urls"][:5]),
+        })
+    return rows

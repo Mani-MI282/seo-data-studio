@@ -115,3 +115,41 @@ def test_extract_page_records_h1_count_and_images_without_alt():
     assert page["h1_count"] == 2
     assert page["images"] == 3
     assert page["images_no_alt"] == 2
+
+
+def test_canonical_mismatch_detected_and_self_canonical_ignored():
+    df = pd.DataFrame({
+        "url": ["https://x.com/a", "https://x.com/b/", "https://x.com/c", "https://x.com/d"],
+        "final_url": ["https://x.com/a", "https://x.com/b", "https://x.com/c", "https://x.com/d"],
+        "status": [200, 200, 200, 200],
+        "title": ["t" * 55] * 4,
+        "meta": ["m" * 130] * 4,
+        "canonical": [
+            "https://x.com/a/",            # same page, trailing slash -> not a mismatch
+            "https://x.com/b#top",         # same page, fragment -> not a mismatch
+            "https://x.com/other",         # points elsewhere -> mismatch
+            "",                            # no canonical -> not a mismatch here
+        ],
+    })
+    c = _by_code(analyze_onpage(df))["canonical_mismatch"]
+    assert c["urls"] == ["https://x.com/c"]
+
+
+def test_canonical_mismatch_not_evaluable_without_column():
+    df = pd.DataFrame({"url": ["a"], "status": [200], "title": ["t" * 55], "meta": ["m" * 130]})
+    assert _by_code(analyze_onpage(df))["canonical_mismatch"]["status"] == "not_evaluable"
+
+
+def test_checks_table_is_persian_and_handles_not_evaluable():
+    from domain.onpage_checks import checks_table
+
+    df = pd.DataFrame({"url": ["a", "b"], "status": [200, 200], "title": ["t" * 55, ""], "meta": ["", ""]})
+    rows = checks_table(analyze_onpage(df))
+    by_name = {r["بررسی"]: r for r in rows}
+    meta_row = next(r for r in rows if "meta description" in r["بررسی"])
+    assert meta_row["وضعیت"] == "نیاز به اصلاح"
+    assert meta_row["تعداد"] == "2 از 2"
+    h1_row = next(r for r in rows if r["بررسی"] == "بیش از یک H1 در صفحه")
+    assert h1_row["وضعیت"] == "قابل ارزیابی نیست"
+    assert h1_row["تعداد"] == "—"
+    assert by_name
