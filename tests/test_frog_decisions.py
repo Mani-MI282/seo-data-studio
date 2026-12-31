@@ -4,8 +4,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import pandas as pd
 
-import decisions
-import frog_import
+import domain.decisions as decisions
+import domain.frog_import as frog_import
 
 
 def test_frog_detect_and_normalize():

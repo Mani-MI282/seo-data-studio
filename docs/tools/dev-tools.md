@@ -8,16 +8,12 @@
 | GitHub Actions | CI | `.github/workflows/ci.yml` |
 | Python 3.12 | هسته | Docker image |
 | Docker / Compose | اجرا | `Dockerfile` / `compose.yml` |
-| Bruno | تست API | `bruno/SEO-Data-Studio` |
-| Postman / Insomnia | تست API جایگزین | اختیاری |
-| httpie | API ترمینال | سیستم/pipx |
 | curl | شبکه | سیستم |
 | jq | JSON | سیستم |
 | Make | دستورات | `Makefile` |
 | direnv | env | اختیاری محلی |
 | DB Browser for SQLite / DBeaver CE | دیدن DB | محلی |
 | Redis | صف | profile `with-redis` در compose |
-| OpenAPI Swagger UI | مستند API | `/docs` روی سرویس api |
 | nginx / Caddy | پروکسی | استقرار سرور |
 | mkdocs | مستندات | اختیاری `docs/` |
 | Mermaid | دیاگرام در MD | GitHub-friendly |

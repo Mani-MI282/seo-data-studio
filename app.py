@@ -12,30 +12,30 @@ import json
 import pandas as pd
 import streamlit as st
 
-import analyze
-import compare_crawl
-import db
-import decisions
-import deploy_checklist
-import export
-import filters_tasks
-import frog_import
-import ingest
-import money_map
-import notifications
-import notify_channels
-import onpage_checks
-import rag_export
-import rag_retrieve
-import rag_vector
-import report_brief
-import scheduler
-import scoring
-import system_health
-import tickets
-import url_migration
-import war_log
-from link_graph import summarize_links
+import domain.compare_crawl as compare_crawl
+import domain.decisions as decisions
+import domain.filters_tasks as filters_tasks
+import domain.frog_import as frog_import
+import domain.money_map as money_map
+import domain.onpage_checks as onpage_checks
+import domain.scoring as scoring
+import domain.war_log as war_log
+import services.analyze as analyze
+import services.db as db
+import services.export as export
+import services.ingest as ingest
+import services.notifications as notifications
+import services.notify_channels as notify_channels
+import services.ops.deploy_checklist as deploy_checklist
+import services.ops.report_brief as report_brief
+import services.ops.tickets as tickets
+import services.ops.url_migration as url_migration
+import services.rag.rag_export as rag_export
+import services.rag.rag_retrieve as rag_retrieve
+import services.rag.rag_vector as rag_vector
+import services.scheduler as scheduler
+import services.system_health as system_health
+from domain.link_graph import summarize_links
 from ui.layout import (
     action_row,
     empty_state,
@@ -262,7 +262,7 @@ if nav == "dashboard":
                 d = db.load_snapshot(s["id"])
                 pages_count = len(d)
                 if "status" in d.columns:
-                    from ingest import num as _num
+                    from services.ingest import num as _num
 
                     statuses = _num(d["status"])
                     critical_hint = int((statuses >= 400).sum())
@@ -744,7 +744,7 @@ elif nav == "crawler":
             g1, g2, g3, g4 = st.columns(4)
             n = len(pages_df)
             if "status" in pages_df.columns:
-                from ingest import num as _num
+                from services.ingest import num as _num
 
                 stt = _num(pages_df["status"])
                 ok = int((stt.between(200, 399)).sum())
@@ -949,7 +949,7 @@ elif nav == "analyze":
         # depth map
         if "depth" in d.columns:
             st.markdown("### نقشه عمق سایت")
-            from ingest import num as _num
+            from services.ingest import num as _num
 
             depth_vc = d.assign(depth=_num(d.depth)).groupby("depth").size()
             st.bar_chart(depth_vc)
@@ -1274,7 +1274,7 @@ elif nav == "reports":
             st.code(rag_retrieve.format_context(hits), language="text")
         if st.session_state.get("openai_api_key"):
             if st.button("پاسخ با AI روی همین context"):
-                import ai_optional
+                import services.ai_optional as ai_optional
 
                 ctx = rag_retrieve.format_context(hits)
                 prompt_issues = [
@@ -1543,7 +1543,7 @@ elif nav == "settings":
     if st.session_state.get("openai_api_key") and snaps:
         crawl_ids = [s["id"] for s in snaps if s["kind"] == "crawl"]
         if crawl_ids and st.button("توضیح مسائل آخرین خزش با AI"):
-            import ai_optional
+            import services.ai_optional as ai_optional
 
             d = db.load_snapshot(crawl_ids[0])
             tables = analyze.analyze(d, "crawl")

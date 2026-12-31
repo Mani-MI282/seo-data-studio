@@ -18,7 +18,7 @@ ARG INSTALL_OPTIONAL=0
 COPY requirements.txt requirements-optional.txt ./
 RUN pip install --retries 10 --timeout 300 -r requirements.txt \
     && if [ "$INSTALL_OPTIONAL" = "1" ]; then pip install --retries 10 --timeout 300 -r requirements-optional.txt; fi \
-    && python -c "import bs4, requests, lxml, streamlit, fastapi; print('deps-ok')"
+    && python -c "import bs4, requests, lxml, streamlit; print('deps-ok')"
 
 # Unprivileged runtime user. The entrypoint starts as root only to fix the data volume
 # ownership, then drops to this user (see docker-entrypoint.sh).
@@ -28,6 +28,6 @@ RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin app \
 COPY . .
 RUN chmod 755 /app/docker-entrypoint.sh
 
-EXPOSE 8502 8000
+EXPOSE 8502
 ENTRYPOINT ["/app/docker-entrypoint.sh"]
 CMD ["streamlit","run","app.py","--server.address=0.0.0.0","--server.port=8502","--server.enableCORS=false","--server.enableXsrfProtection=false"]

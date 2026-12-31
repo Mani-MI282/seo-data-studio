@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import urllib.request
-from typing import Optional
 
 
 def explain_issues(issues: list[dict], api_key: str, model: str = "gpt-4o-mini") -> str:

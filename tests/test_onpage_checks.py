@@ -404,3 +404,35 @@ def test_extract_page_stores_hreflang_targets_as_json():
     )
     assert json.loads(page["hreflang_map"]) == [["fa", "https://example.com/fa"], ["en", "https://example.com/en"]]
     assert page["hreflang_count"] == 2
+
+
+def test_sitemap_page_with_depth_zero_is_still_an_orphan():
+    """Regression: sitemap-discovered URLs have depth 0 but are not the start page."""
+    df = pd.DataFrame(
+        {
+            "url": ["https://x.com/", "https://x.com/linked", "https://x.com/from-sitemap"],
+            "final_url": ["https://x.com/", "https://x.com/linked", "https://x.com/from-sitemap"],
+            "status": [200, 200, 200],
+            "title": ["t" * 55] * 3,
+            "meta": ["m" * 130] * 3,
+            "depth": [0, 1, 0],
+        }
+    )
+    links = pd.DataFrame({"source": ["https://x.com/"], "target": ["https://x.com/linked"], "type": ["internal"]})
+    assert _by_code(analyze_onpage(df, links))["orphan_pages"]["urls"] == ["https://x.com/from-sitemap"]
+
+
+def test_orphan_start_url_can_be_given_explicitly():
+    df = pd.DataFrame(
+        {
+            "url": ["https://x.com/landing", "https://x.com/"],
+            "final_url": ["https://x.com/landing", "https://x.com/"],
+            "status": [200, 200],
+            "title": ["t" * 55] * 2,
+            "meta": ["m" * 130] * 2,
+        }
+    )
+    links = pd.DataFrame({"source": ["https://x.com/"], "target": ["https://x.com/landing"], "type": ["internal"]})
+    # Start page is "/" (given), so "/landing" is linked and "/" is excluded: nothing is an orphan.
+    res = _by_code(analyze_onpage(df, links, start_url="https://x.com/"))["orphan_pages"]
+    assert res["urls"] == []

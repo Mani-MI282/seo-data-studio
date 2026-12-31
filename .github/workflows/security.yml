@@ -28,6 +28,6 @@ jobs:
         run: pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
       # Fails on high-severity findings only. Medium/low findings are listed in the log.
       - name: Bandit (high severity fails)
-        run: bandit -q -r api services domain crawler -x tests -lll
+        run: bandit -q -r services domain crawler -x tests -lll
       - name: Bandit (all findings, report only)
-        run: bandit -q -r api services domain crawler -x tests || true
+        run: bandit -q -r services domain crawler -x tests || true

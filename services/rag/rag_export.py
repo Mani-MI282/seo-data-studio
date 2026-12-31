@@ -7,9 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
-import pandas as pd
-
-import scoring
+import domain.scoring as scoring
 
 
 def _chunk(project_id: int, typ: str, text: str, **meta) -> dict[str, Any]:

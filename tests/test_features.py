@@ -4,8 +4,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import pandas as pd
 
-from compare_crawl import compare_crawls
-from filters_tasks import apply_filter
+from domain.compare_crawl import compare_crawls
+from domain.filters_tasks import apply_filter
 
 
 def test_compare():

@@ -15,7 +15,7 @@ app = typer.Typer(help="SEO Data Studio command-line tools", no_args_is_help=Tru
 def health_cmd():
     """Print local system health checks."""
     import services.db as db
-    import system_health
+    import services.system_health as system_health
 
     db.init()
     rows = system_health.check(db.DATA)
@@ -76,7 +76,7 @@ def tickets_cmd(
 ):
     """Export open-style tasks as Markdown tickets."""
     import services.db as db
-    import tickets as tix
+    import services.ops.tickets as tix
 
     db.init()
     tasks = db.records(project_id, "task")
@@ -90,14 +90,6 @@ def tickets_cmd(
         typer.echo(f"wrote {out}")
     else:
         typer.echo(md)
-
-
-@app.command("serve-api")
-def serve_api(host: str = "0.0.0.0", port: int = 8000):
-    """Run FastAPI with uvicorn."""
-    import uvicorn
-
-    uvicorn.run("api.main:app", host=host, port=port, reload=False)
 
 
 if __name__ == "__main__":

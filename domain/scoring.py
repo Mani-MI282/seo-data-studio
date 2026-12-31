@@ -6,7 +6,7 @@ from typing import Any
 
 import pandas as pd
 
-from ingest import num
+from services.ingest import num
 
 
 def _pct(bad: int, total: int) -> float:

@@ -7,15 +7,15 @@ from typing import Any, Optional
 
 import pandas as pd
 
-import db
-import decisions
-import export
-import filters_tasks
-import notifications
-import notify_channels
-import rag_export
-import scoring
-import war_log
+import domain.decisions as decisions
+import domain.filters_tasks as filters_tasks
+import domain.scoring as scoring
+import domain.war_log as war_log
+import services.db as db
+import services.export as export
+import services.notifications as notifications
+import services.notify_channels as notify_channels
+import services.rag.rag_export as rag_export
 
 CRITICAL_FILTERS = ("http_4xx", "missing_title", "missing_h1", "thin_content")
 
@@ -60,7 +60,7 @@ def run_post_crawl(
         manifest = rag_export.build_rag_package(project, db.load_snapshot, snaps, db.records, out_dir)
         result["rag"] = manifest
         try:
-            import rag_vector
+            import services.rag.rag_vector as rag_vector
 
             result["vectors"] = rag_vector.build_vectors(out_dir, mode="local_hash")
         except Exception as e:
@@ -75,7 +75,7 @@ def run_post_crawl(
 
     issues = None
     try:
-        import analyze
+        import services.analyze as analyze
 
         tables = analyze.analyze(pages_df, "crawl")
         issues = tables.get("موارد بررسی")

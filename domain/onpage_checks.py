@@ -77,11 +77,16 @@ def _not_evaluable(code: str, label: str, reason: str) -> dict[str, Any]:
     }
 
 
-def analyze_onpage(df: pd.DataFrame | None, links_df: pd.DataFrame | None = None) -> dict[str, Any]:
+def analyze_onpage(
+    df: pd.DataFrame | None,
+    links_df: pd.DataFrame | None = None,
+    start_url: str | None = None,
+) -> dict[str, Any]:
     """Run all on-page checks. Returns {"checks": [...], "pages": n}.
 
     links_df is the crawl's link rows (source, target, type). Without it the orphan
-    check is not_evaluable.
+    check is not_evaluable. start_url is the crawl's start page; when absent, the first
+    row of the snapshot is taken to be the start page (the crawler records it first).
     """
     if df is None or len(df) == 0:
         return {"checks": [], "pages": 0}
@@ -237,7 +242,7 @@ def analyze_onpage(df: pd.DataFrame | None, links_df: pd.DataFrame | None = None
             checks.append(_not_evaluable(code, label, "هدرهای امنیتی در داده نیست (خزش قدیمی یا مرورگر)"))
 
     # --- Orphan pages: crawled, reachable by the crawler, but no internal link points to them ---
-    checks.append(_orphan_check(pages, links_df, total))
+    checks.append(_orphan_check(pages, links_df, total, start_url))
 
     # --- hreflang: every crawled alternate must link back, and the page must list itself ---
     checks.append(_hreflang_check(pages, total))
@@ -245,7 +250,9 @@ def analyze_onpage(df: pd.DataFrame | None, links_df: pd.DataFrame | None = None
     return {"checks": checks, "pages": total}
 
 
-def _orphan_check(pages: pd.DataFrame, links_df: pd.DataFrame | None, total: int) -> dict[str, Any]:
+def _orphan_check(
+    pages: pd.DataFrame, links_df: pd.DataFrame | None, total: int, start_url: str | None = None
+) -> dict[str, Any]:
     label = "صفحه یتیم (بدون لینک داخلی)"
     if links_df is None or len(links_df) == 0 or "target" not in links_df.columns:
         return _not_evaluable("orphan_pages", label, "داده لینک داخلی در این خزش نیست")
@@ -267,13 +274,11 @@ def _orphan_check(pages: pd.DataFrame, links_df: pd.DataFrame | None, total: int
     else:
         inbound = targets
 
-    own = pages["url"].fillna("").astype(str)
-    keep = pd.Series(True, index=pages.index)
-    if "depth" in pages.columns:
-        keep = pd.to_numeric(pages["depth"], errors="coerce").fillna(0) > 0
-    else:
-        keep.iloc[0:1] = False  # without depth, the first row is taken to be the start page
-    orphan = keep & ~own.map(_norm_url).isin(inbound)
+    # depth is NOT used to find the start page: sitemap-discovered URLs also have depth 0.
+    own = pages["url"].fillna("").astype(str).map(_norm_url)
+    start = _norm_url(start_url) if start_url else (own.iloc[0] if len(own) else "")
+    keep = own != start
+    orphan = keep & ~own.isin(inbound)
     return _result("orphan_pages", label, "medium", urls_of_frame(pages, orphan), total)
 
 

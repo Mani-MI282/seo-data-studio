@@ -246,7 +246,7 @@ def _run(job_id: str) -> None:
         j["events"] = (j.get("events") or []) + result.events[-30:]
         _write(job_id, j)
         try:
-            import notifications
+            import services.notifications as notifications
 
             notifications.add(
                 j.get("project_id"),
@@ -258,7 +258,7 @@ def _run(job_id: str) -> None:
             pass
         if j.get("status") == "completed" and j.get("result_pages"):
             try:
-                import post_crawl
+                import services.post_crawl as post_crawl
 
                 auto = post_crawl.run_post_crawl(
                     int(j.get("project_id")),
@@ -285,7 +285,7 @@ def _run(job_id: str) -> None:
         j["finished"] = time.strftime("%Y-%m-%dT%H:%M:%S")
         _write(job_id, j)
         try:
-            import notifications
+            import services.notifications as notifications
 
             notifications.add(j.get("project_id"), "خزش ناموفق", str(e), "danger")
         except Exception:

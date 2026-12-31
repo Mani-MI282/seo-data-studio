@@ -56,10 +56,10 @@
 | 29 | تنظیمات با pydantic-settings | برنامه | فاز ۱۰ |
 | 30 | Migration با Alembic | برنامه | فاز ۱۰ |
 | 31 | لاگ ساختاریافته با structlog | برنامه | فاز ۱۰ (در requirements-optional است) |
-| 32 | نسخه‌بندی API (`/api/v1`) | برنامه | فاز ۱۰ |
+| 32 | نسخه‌بندی API (`/api/v1`) | حذف‌شده | API حذف شد (ADR-0002) |
 | 33 | صف کار با RQ یا APScheduler | برنامه | فاز ۱۱ (Redis در BACKLOG) |
 | 34 | تست property-based با Hypothesis | برنامه | برای parser ها؛ hypothesis در requirements-dev است |
-| 35 | تست بار با Locust | برنامه | فاز ۱۰ |
+| 35 | تست بار با Locust | برنامه | فاز ۱۰ (روی Streamlit؛ API حذف شد) |
 
 ## ه) عملیات و تجربه توسعه
 
