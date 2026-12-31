@@ -3,7 +3,7 @@
 # or locally with: pip install -r requirements-optional.txt
 
 # Redis job queue (used only when REDIS_URL is set and the with-redis profile runs)
-redis>=5.0,<6
+redis>=8.2.1,<9
 
 # Structured logging
 structlog>=26.1.0,<27
