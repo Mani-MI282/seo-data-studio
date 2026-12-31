@@ -1,10 +1,7 @@
 import codecs
 import csv
 import hashlib
-import json
-import re
 from io import BytesIO, StringIO
-from urllib.parse import urlsplit
 
 import pandas as pd
 

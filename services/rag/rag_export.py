@@ -7,8 +7,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
-import pandas as pd
-
 import domain.scoring as scoring
 
 
