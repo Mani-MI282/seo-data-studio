@@ -795,7 +795,8 @@ elif nav == "crawler":
             if h.get("score") is not None:
                 st.metric("امتیاز سلامت این خزش", f"{h['score']} / 100", delta=h.get("label"))
 
-            onpage = onpage_checks.analyze_onpage(pages_df)
+            _links_df = pd.DataFrame(detail["result_links"]) if detail.get("result_links") else None
+            onpage = onpage_checks.analyze_onpage(pages_df, _links_df)
             st.markdown("**بررسی‌های on-page**")
             st.dataframe(pd.DataFrame(onpage_checks.checks_table(onpage)), use_container_width=True, hide_index=True)
 

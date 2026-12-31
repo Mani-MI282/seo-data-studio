@@ -243,3 +243,93 @@ def test_extract_page_records_og_twitter_hreflang_and_breadcrumb():
     assert page["twitter_card"] == "summary_large_image"
     assert page["hreflang_count"] == 2
     assert "BreadcrumbList" in page["schema_types"]
+
+
+def _site(urls, depths=None):
+    n = len(urls)
+    return pd.DataFrame({
+        "url": urls, "final_url": urls, "status": [200] * n,
+        "title": ["t" * 55] * n, "meta": ["m" * 130] * n,
+        "depth": depths if depths is not None else [0] + [1] * (n - 1),
+    })
+
+
+def test_orphan_pages_need_an_inbound_link_from_another_page():
+    urls = ["https://x.com/", "https://x.com/linked", "https://x.com/orphan", "https://x.com/self"]
+    df = _site(urls, depths=[0, 1, 1, 1])
+    links = pd.DataFrame({
+        "source": ["https://x.com/", "https://x.com/linked", "https://x.com/self"],
+        "target": ["https://x.com/linked", "https://x.com/linked/", "https://x.com/self"],
+        "type": ["internal", "internal", "internal"],
+    })
+    c = _by_code(analyze_onpage(df, links))["orphan_pages"]
+    # /linked has an inbound link (trailing slash ignored); /self only links to itself; home is the start page
+    assert c["urls"] == ["https://x.com/orphan", "https://x.com/self"]
+
+
+def test_orphan_check_ignores_external_links_and_needs_link_data():
+    df = _site(["https://x.com/", "https://x.com/a"], depths=[0, 1])
+    external_only = pd.DataFrame({
+        "source": ["https://x.com/"], "target": ["https://other.com/a"], "type": ["external"],
+    })
+    assert _by_code(analyze_onpage(df, external_only))["orphan_pages"]["urls"] == ["https://x.com/a"]
+    assert _by_code(analyze_onpage(df))["orphan_pages"]["status"] == "not_evaluable"
+
+
+def _hreflang(url, alts):
+    import json
+
+    return url, json.dumps(alts)
+
+
+def test_hreflang_return_and_self_reference():
+    fa, en, bad = "https://x.com/fa", "https://x.com/en", "https://x.com/bad"
+    # fa and en link to each other and to themselves: ok
+    fa_map = [["fa", fa], ["en", en]]
+    en_map = [["en", en], ["fa", fa]]
+    # bad lists en, but en does not link back to bad
+    bad_map = [["fa", bad], ["en", en]]
+    df = pd.DataFrame({
+        "url": [fa, en, bad], "final_url": [fa, en, bad], "status": [200, 200, 200],
+        "title": ["t" * 55] * 3, "meta": ["m" * 130] * 3, "depth": [1, 1, 1],
+        "hreflang_map": [__import__("json").dumps(fa_map), __import__("json").dumps(en_map),
+                         __import__("json").dumps(bad_map)],
+    })
+    c = _by_code(analyze_onpage(df))["hreflang_return"]
+    assert c["urls"] == [bad]
+
+
+def test_hreflang_without_self_reference_is_flagged_and_empty_is_ignored():
+    import json
+
+    me = "https://x.com/only"
+    df = pd.DataFrame({
+        "url": [me, "https://x.com/none"], "final_url": [me, "https://x.com/none"],
+        "status": [200, 200], "title": ["t" * 55] * 2, "meta": ["m" * 130] * 2,
+        "depth": [1, 1],
+        "hreflang_map": [json.dumps([["en", "https://x.com/en-only"]]), ""],
+    })
+    c = _by_code(analyze_onpage(df))["hreflang_return"]
+    assert c["urls"] == [me]  # no self reference; the page with no hreflang is not flagged
+
+
+def test_hreflang_check_not_evaluable_on_old_snapshots():
+    df = _site(["https://x.com/"], depths=[0])
+    assert _by_code(analyze_onpage(df))["hreflang_return"]["status"] == "not_evaluable"
+
+
+def test_extract_page_stores_hreflang_targets_as_json():
+    import json
+
+    from crawler.engine import CrawlConfig, _extract_page
+
+    html = ("<html><head>"
+            "<link rel='alternate' hreflang='fa' href='/fa'>"
+            "<link rel='alternate' hreflang='en' href='https://example.com/en'>"
+            "</head><body></body></html>")
+    cfg = CrawlConfig(start_url="https://example.com/")
+    page, _, _, _ = _extract_page("https://example.com/", "https://example.com/", 200, 1.0,
+                                  html, "text/html", cfg, "example.com")
+    assert json.loads(page["hreflang_map"]) == [["fa", "https://example.com/fa"],
+                                                ["en", "https://example.com/en"]]
+    assert page["hreflang_count"] == 2

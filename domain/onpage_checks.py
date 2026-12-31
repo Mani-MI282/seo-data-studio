@@ -76,8 +76,12 @@ def _not_evaluable(code: str, label: str, reason: str) -> dict[str, Any]:
     }
 
 
-def analyze_onpage(df: pd.DataFrame | None) -> dict[str, Any]:
-    """Run all on-page checks. Returns {"checks": [...], "pages": n}."""
+def analyze_onpage(df: pd.DataFrame | None, links_df: pd.DataFrame | None = None) -> dict[str, Any]:
+    """Run all on-page checks. Returns {"checks": [...], "pages": n}.
+
+    links_df is the crawl's link rows (source, target, type). Without it the orphan
+    check is not_evaluable.
+    """
     if df is None or len(df) == 0:
         return {"checks": [], "pages": 0}
 
@@ -206,7 +210,90 @@ def analyze_onpage(df: pd.DataFrame | None) -> dict[str, Any]:
                             ("xcto_missing", "بدون X-Content-Type-Options")]:
             checks.append(_not_evaluable(code, label, "هدرهای امنیتی در داده نیست (خزش قدیمی یا مرورگر)"))
 
+    # --- Orphan pages: crawled, reachable by the crawler, but no internal link points to them ---
+    checks.append(_orphan_check(pages, links_df, total))
+
+    # --- hreflang: every crawled alternate must link back, and the page must list itself ---
+    checks.append(_hreflang_check(pages, total))
+
     return {"checks": checks, "pages": total}
+
+
+def _orphan_check(pages: pd.DataFrame, links_df: pd.DataFrame | None, total: int) -> dict[str, Any]:
+    label = "صفحه یتیم (بدون لینک داخلی)"
+    if links_df is None or len(links_df) == 0 or "target" not in links_df.columns:
+        return _not_evaluable("orphan_pages", label, "داده لینک داخلی در این خزش نیست")
+    if "url" not in pages.columns:
+        return _not_evaluable("orphan_pages", label, "ستون url در داده نیست")
+
+    links = links_df
+    if "type" in links.columns:
+        links = links[links["type"].astype(str).str.lower().eq("internal")]
+    targets = {_norm_url(str(t)) for t in links["target"].fillna("").astype(str)}
+    sources = links["source"].fillna("").astype(str).map(_norm_url) if "source" in links.columns else None
+
+    # Inbound links from other pages only; self-links do not make a page reachable.
+    inbound = set()
+    if sources is not None:
+        for src, tgt in zip(sources, links["target"].fillna("").astype(str).map(_norm_url), strict=False):
+            if src != tgt:
+                inbound.add(tgt)
+    else:
+        inbound = targets
+
+    own = pages["url"].fillna("").astype(str)
+    keep = pd.Series(True, index=pages.index)
+    if "depth" in pages.columns:
+        keep = pd.to_numeric(pages["depth"], errors="coerce").fillna(0) > 0
+    else:
+        keep.iloc[0:1] = False  # without depth, the first row is taken to be the start page
+    orphan = keep & ~own.map(_norm_url).isin(inbound)
+    return _result("orphan_pages", label, "medium", urls_of_frame(pages, orphan), total)
+
+
+def urls_of_frame(pages: pd.DataFrame, mask: pd.Series) -> pd.Series:
+    base = pages.loc[mask]
+    return base["url"] if "url" in base.columns else pd.Series(base.index.astype(str), index=base.index)
+
+
+def _hreflang_check(pages: pd.DataFrame, total: int) -> dict[str, Any]:
+    label = "hreflang بدون بازگشت متقابل یا خودارجاع"
+    if "hreflang_map" not in pages.columns or "url" not in pages.columns:
+        return _not_evaluable("hreflang_return", label, "ستون hreflang_map در داده نیست (خزش قدیمی)")
+
+    import json
+
+    def parse(raw: Any) -> list[tuple[str, str]]:
+        if not isinstance(raw, str) or not raw.strip():
+            return []
+        try:
+            return [(str(a), _norm_url(str(b))) for a, b in json.loads(raw)]
+        except (ValueError, TypeError):
+            return []
+
+    page_alts: dict[str, list[tuple[str, str]]] = {}
+    for u, raw in zip(pages["url"].fillna("").astype(str), pages["hreflang_map"], strict=False):
+        page_alts[_norm_url(u)] = parse(raw)
+
+    broken_urls = []
+    for u_raw, raw in zip(pages["url"].fillna("").astype(str), pages["hreflang_map"], strict=False):
+        me = _norm_url(u_raw)
+        alts = page_alts.get(me, [])
+        if not alts:
+            continue
+        self_listed = any(target == me for _, target in alts)
+        returns_ok = True
+        for _, target in alts:
+            if target == me or target not in page_alts:
+                continue  # self is handled above; uncrawled targets cannot be verified
+            if me not in {t for _, t in page_alts[target]}:
+                returns_ok = False
+                break
+        if not self_listed or not returns_ok:
+            broken_urls.append(u_raw)
+
+    mask = pages["url"].fillna("").astype(str).isin(broken_urls)
+    return _result("hreflang_return", label, "medium", urls_of_frame(pages, mask), total)
 
 
 _STATUS_FA = {"ok": "پاس", "issue": "نیاز به اصلاح", "not_evaluable": "قابل ارزیابی نیست"}

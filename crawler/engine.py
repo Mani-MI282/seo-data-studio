@@ -11,6 +11,7 @@ Polite HTML site crawler for SEO Data Studio.
 """
 from __future__ import annotations
 
+import json
 import re
 import time
 from defusedxml import ElementTree as ET  # safe parsing of untrusted sitemaps
@@ -257,6 +258,7 @@ def _extract_page(
         "og_title": 0,
         "twitter_card": "",
         "hreflang_count": 0,
+        "hreflang_map": "",
         "redirect_hops": 0,
         "headers_captured": 0,
         "hdr_hsts": "",
@@ -302,7 +304,13 @@ def _extract_page(
         can = soup.find("link", attrs={"rel": re.compile("canonical", re.I)})
         if can and can.get("href"):
             page["canonical"] = urljoin(final_url, can["href"])
-        page["hreflang_count"] = len(soup.find_all("link", attrs={"rel": re.compile("alternate", re.I), "hreflang": True}))
+        alts = []
+        for link in soup.find_all("link", attrs={"rel": re.compile("alternate", re.I), "hreflang": True}):
+            href = (link.get("href") or "").strip()
+            if href:
+                alts.append([str(link["hreflang"]).strip(), urljoin(final_url, href)])
+        page["hreflang_count"] = len(alts)
+        page["hreflang_map"] = json.dumps(alts, ensure_ascii=False) if alts else ""
 
     for tag in soup(["script", "style", "noscript"]):
         tag.decompose()
