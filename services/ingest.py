@@ -1,7 +1,9 @@
+import codecs
+import csv
 import hashlib
 import json
 import re
-from io import BytesIO
+from io import BytesIO, StringIO
 from urllib.parse import urlsplit
 
 import pandas as pd
@@ -21,18 +23,37 @@ ALIASES = {
 def norm(s): return str(s).strip().lower().replace('_',' ').replace('ي','ی').replace('ك','ک')
 def guess(cols):
  return {k:next((str(c) for c in cols if norm(c) in [norm(a) for a in v]),'') for k,v in ALIASES.items()}
+def _decode_text(b: bytes) -> str:
+    """Decode CSV/TXT bytes. Order matters: UTF-16 is only tried when a BOM is present,
+    because UTF-16 decodes almost any even-length byte string without error (this used
+    to turn Windows cp1256 Persian CSVs into garbage)."""
+    if b.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        return b.decode("utf-16")
+    try:
+        return b.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        pass
+    try:
+        return b.decode("cp1256")
+    except UnicodeDecodeError:
+        return b.decode("latin1")
+
+
 def read_file(f,sheet=0):
- b=f.getvalue(); ext=f.name.rsplit('.',1)[-1].lower()
- if ext in ('xlsx','xls'): return pd.read_excel(BytesIO(b),sheet_name=sheet)
- if ext=='json': return pd.read_json(BytesIO(b))
- for enc in ['utf-8-sig','utf-16','cp1256','latin1']:
-  try:
-   from io import StringIO
-   s=b.decode(enc)
-   if ext=='txt' and '\n' in s and not any(x in s.splitlines()[0] for x in [',',';','\t']): return pd.DataFrame({'url':s.splitlines()})
-   return pd.read_csv(StringIO(s),sep=None,engine='python')
-  except (UnicodeError,ValueError,pd.errors.ParserError): pass
- raise ValueError('فرمت فایل قابل خواندن نیست')
+    b=f.getvalue(); ext=f.name.rsplit('.',1)[-1].lower()
+    if ext in ('xlsx','xls'): return pd.read_excel(BytesIO(b),sheet_name=sheet)
+    if ext=='json': return pd.read_json(BytesIO(b))
+    s=_decode_text(b)
+    lines=s.splitlines()
+    if not lines:
+        raise ValueError('فایل خالی است')
+    if ext=='txt' and len(lines)>1 and not any(x in lines[0] for x in [',',';','\t']):
+        return pd.DataFrame({'url':lines})
+    try:
+        return pd.read_csv(StringIO(s),sep=None,engine='python')
+    except (csv.Error,ValueError,pd.errors.ParserError) as e:
+        raise ValueError('فرمت فایل قابل خواندن نیست') from e
+
 def normalize(df,mapping):
  out=pd.DataFrame(index=df.index)
  for k,v in mapping.items():

@@ -1,8 +1,10 @@
 """Telegram + HTML email notifications for SEO Data Studio."""
 from __future__ import annotations
 
+import html
 import json
 import os
+import re
 import smtplib
 import ssl
 import urllib.parse
@@ -13,7 +15,9 @@ from email.mime.text import MIMEText
 from pathlib import Path
 from typing import Any, Optional
 
-SETTINGS_PATH = Path(__file__).resolve().parent / "data" / "notify_settings.json"
+from services.paths import DATA_DIR
+
+SETTINGS_PATH = DATA_DIR / "notify_settings.json"
 
 
 def load_settings() -> dict[str, Any]:
@@ -39,12 +43,31 @@ def load_settings() -> dict[str, Any]:
     return defaults
 
 
+_SECRET_KEYS = ("smtp_password", "telegram_bot_token")
+
+
 def save_settings(data: dict[str, Any]) -> None:
     SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
     cur = load_settings()
-    cur.update(data)
-    # never write empty password over existing if blank submitted
-    SETTINGS_PATH.write_text(json.dumps(cur, ensure_ascii=False, indent=2), encoding="utf-8")
+    incoming = dict(data)
+    # A blank secret means "keep the stored value", not "erase it".
+    for key in _SECRET_KEYS:
+        if key in incoming and not str(incoming[key] or "").strip():
+            incoming.pop(key)
+    cur.update(incoming)
+    # Secrets are stored in plain JSON (documented limitation); restrict the file to the owner.
+    tmp = SETTINGS_PATH.with_suffix(".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump(cur, fh, ensure_ascii=False, indent=2)
+    os.replace(tmp, SETTINGS_PATH)
+
+
+def _redact_token(text: str, token: str) -> str:
+    """Remove the Telegram bot token from error text (it is part of the request URL)."""
+    if token:
+        text = text.replace(token, "***")
+    return re.sub(r"bot\d+:[A-Za-z0-9_-]+", "bot***", text)
 
 
 def send_telegram(text: str, settings: Optional[dict] = None) -> dict[str, Any]:
@@ -65,15 +88,17 @@ def send_telegram(text: str, settings: Optional[dict] = None) -> dict[str, Any]:
             raw = json.loads(resp.read().decode("utf-8"))
         return {"ok": bool(raw.get("ok")), "raw": raw}
     except Exception as e:
-        return {"ok": False, "error": str(e)}
+        return {"ok": False, "error": _redact_token(str(e), token)}
 
 
 def _html_email(title: str, intro: str, rows: list[tuple[str, str]], footer: str = "") -> str:
+    # Every value may come from crawled pages (titles, URLs), so escape all of it.
+    title, intro = html.escape(str(title)), html.escape(str(intro))
     items = "".join(
         f"""
         <tr>
-          <td style="padding:10px 14px;border-bottom:1px solid #E9E4F5;color:#6B7280;font-size:13px;">{k}</td>
-          <td style="padding:10px 14px;border-bottom:1px solid #E9E4F5;color:#111827;font-size:13px;font-weight:600;">{v}</td>
+          <td style="padding:10px 14px;border-bottom:1px solid #E9E4F5;color:#6B7280;font-size:13px;">{html.escape(str(k))}</td>
+          <td style="padding:10px 14px;border-bottom:1px solid #E9E4F5;color:#111827;font-size:13px;font-weight:600;">{html.escape(str(v))}</td>
         </tr>"""
         for k, v in rows
     )
@@ -101,7 +126,7 @@ def _html_email(title: str, intro: str, rows: list[tuple[str, str]], footer: str
           </td>
         </tr>
         <tr>
-          <td style="padding:0 24px 22px 24px;color:#9CA3AF;font-size:12px;line-height:1.6;">{footer or "این پیام خودکار از SEO Data Studio ارسال شده است."}</td>
+          <td style="padding:0 24px 22px 24px;color:#9CA3AF;font-size:12px;line-height:1.6;">{html.escape(footer) if footer else "این پیام خودکار از SEO Data Studio ارسال شده است."}</td>
         </tr>
       </table>
     </td></tr>

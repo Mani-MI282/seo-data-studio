@@ -23,6 +23,8 @@ from urllib.robotparser import RobotFileParser
 import requests
 from bs4 import BeautifulSoup
 
+from services.url_guard import assert_public_url
+
 USER_AGENT = "SEODataStudioBot/1.0 (+https://github.com/Mani-MI282/seo-data-studio; responsible-crawl)"
 
 
@@ -79,11 +81,43 @@ def _host(url: str) -> str:
     return urlparse(url).netloc.lower()
 
 
+MAX_BODY_BYTES = 5 * 1024 * 1024
+_REDIRECT_CODES = (301, 302, 303, 307, 308)
+
+
+def _safe_get(session: requests.Session, url: str, timeout: float, max_redirects: int = 5) -> requests.Response:
+    """GET that checks every hop (SSRF guard) and caps the body size.
+
+    Redirects are followed manually so that the target of each Location header is
+    validated before it is requested, not just the first URL.
+    """
+    current = url
+    for _ in range(max_redirects + 1):
+        assert_public_url(current)
+        resp = session.get(current, timeout=timeout, allow_redirects=False, stream=True)
+        if resp.status_code in _REDIRECT_CODES and resp.headers.get("Location"):
+            resp.close()
+            current = urljoin(current, resp.headers["Location"])
+            continue
+        body = bytearray()
+        for chunk in resp.iter_content(chunk_size=65536):
+            body.extend(chunk)
+            if len(body) > MAX_BODY_BYTES:
+                resp.close()
+                raise requests.exceptions.RequestException(
+                    f"پاسخ بزرگ‌تر از {MAX_BODY_BYTES // (1024 * 1024)} MB است: {current}"
+                )
+        resp._content = bytes(body)
+        resp._content_consumed = True
+        return resp
+    raise requests.exceptions.TooManyRedirects(f"بیش از {max_redirects} ریدایرکت: {url}")
+
+
 def _load_robots(session: requests.Session, base: str, ua: str) -> Optional[RobotFileParser]:
     robots_url = urljoin(base, "/robots.txt")
     rp = RobotFileParser()
     try:
-        r = session.get(robots_url, timeout=10)
+        r = _safe_get(session, robots_url, 10)
         if r.status_code == 200:
             rp.parse(r.text.splitlines())
             return rp
@@ -101,7 +135,7 @@ def _sitemap_urls(session: requests.Session, base: str, limit: int = 200) -> lis
     ]
     # try robots Sitemap: lines
     try:
-        rr = session.get(urljoin(base, "/robots.txt"), timeout=10)
+        rr = _safe_get(session, urljoin(base, "/robots.txt"), 10)
         if rr.status_code == 200:
             for line in rr.text.splitlines():
                 if line.lower().startswith("sitemap:"):
@@ -115,7 +149,7 @@ def _sitemap_urls(session: requests.Session, base: str, limit: int = 200) -> lis
             continue
         seen_sm.add(sm_url)
         try:
-            r = session.get(sm_url, timeout=15)
+            r = _safe_get(session, sm_url, 15)
             if r.status_code != 200 or not r.content:
                 continue
             root = ET.fromstring(r.content)
@@ -279,6 +313,7 @@ def _extract_page(
 
 def _fetch_html(session: requests.Session, url: str, timeout: float, render_js: bool) -> tuple[int, str, str, str, float]:
     """Returns status, final_url, html, content_type, elapsed_ms."""
+    assert_public_url(url)
     if render_js:
         try:
             from playwright.sync_api import sync_playwright
@@ -297,7 +332,7 @@ def _fetch_html(session: requests.Session, url: str, timeout: float, render_js: 
             # fallback to HTTP
             pass
     t0 = time.time()
-    resp = session.get(url, timeout=timeout, allow_redirects=True)
+    resp = _safe_get(session, url, timeout)
     elapsed = (time.time() - t0) * 1000
     final_url = str(resp.url)
     ctype = (resp.headers.get("Content-Type") or "").split(";")[0].strip()
@@ -317,6 +352,7 @@ def run_crawl(
         start = "https://" + start
         start = _normalize_url(start, cfg.strip_query)
 
+    assert_public_url(start)
     base_host = _host(start)
     base = f"{urlparse(start).scheme}://{base_host}"
 

@@ -29,16 +29,27 @@ def is_frog_headers(columns) -> bool:
     cols = {str(c).strip() for c in columns}
     return "Address" in cols or ({"Status Code", "Title 1"} <= cols)
 
-def normalize_frog(df: pd.DataFrame) -> pd.DataFrame:
+def frog_rename_map(columns) -> dict:
+    """Original column name -> internal name, exactly as normalize_frog applies it.
+
+    Exposed so the UI can translate a user's manual column choices (made on the raw
+    file) to the renamed frame instead of discarding them.
+    """
     rename = {}
-    for c in df.columns:
+    for c in columns:
         key = str(c).strip()
         if key in FROG_MAP:
             rename[c] = FROG_MAP[key]
-    out = df.rename(columns=rename).copy()
-    if "url" not in out.columns:
-        # try first column
-        out = out.rename(columns={out.columns[0]: "url"})
+    targets = set(rename.values())
+    if "url" not in targets and "url" not in {str(c) for c in columns}:
+        cols = list(columns)
+        if cols:
+            rename[cols[0]] = "url"  # fallback: first column is the URL
+    return rename
+
+
+def normalize_frog(df: pd.DataFrame) -> pd.DataFrame:
+    out = df.rename(columns=frog_rename_map(df.columns)).copy()
     if "status" in out.columns:
         out["status"] = pd.to_numeric(out["status"], errors="coerce")
     if "word_count" in out.columns:

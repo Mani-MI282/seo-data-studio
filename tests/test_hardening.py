@@ -1,0 +1,249 @@
+"""Regression tests for the high-priority review fixes."""
+
+from __future__ import annotations
+
+import threading
+
+import pandas as pd
+import pytest
+import requests
+from fastapi.testclient import TestClient
+
+from services.paths import DATA_DIR
+
+
+# --- data location -----------------------------------------------------------
+
+def test_db_and_jobs_live_under_data_dir():
+    import services.db as db
+    from crawler import worker
+
+    assert db.DB_PATH.parent == DATA_DIR
+    assert worker.JOBS_DIR == DATA_DIR / "jobs"
+
+
+def test_persistent_modules_use_data_dir():
+    import services.notifications as notifications
+    import services.notify_channels as notify_channels
+    import services.scheduler as scheduler
+
+    for path in (notifications.FILE, scheduler.FILE, notify_channels.SETTINGS_PATH):
+        assert path.parent == DATA_DIR
+
+
+# --- database ----------------------------------------------------------------
+
+def test_snapshot_round_trip_and_missing_snapshot_message():
+    import services.db as db
+
+    db.init()
+    pid = db.execute("INSERT INTO projects(name,domain,client,created) VALUES(?,?,?,?)", ("t", "", "", db.now()))
+    df = pd.DataFrame({"url": ["https://a.test/"], "clicks": [3]})
+    sid = db.save_snapshot(pid, "s", "gsc", df, "f.csv#sha256:abc")
+    back = db.load_snapshot(sid)
+    assert back["url"].tolist() == ["https://a.test/"]
+    with pytest.raises(ValueError, match="پیدا نشد"):
+        db.load_snapshot(999999)
+
+
+# --- CORS --------------------------------------------------------------------
+
+def test_cors_rejects_foreign_origin_and_never_allows_credentials():
+    from api.main import app
+
+    with TestClient(app) as client:
+        evil = client.get("/health", headers={"Origin": "https://evil.example"})
+        assert evil.headers.get("access-control-allow-origin") is None
+        assert "access-control-allow-credentials" not in evil.headers
+
+        ok = client.get("/health", headers={"Origin": "http://localhost:8502"})
+        assert ok.headers.get("access-control-allow-origin") == "http://localhost:8502"
+
+
+# --- SSRF guard --------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://127.0.0.1/",
+        "http://localhost:8000/",
+        "http://10.0.0.5/admin",
+        "http://192.168.1.1/",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://[::1]/",
+        "http://[::ffff:127.0.0.1]/",
+        "file:///etc/passwd",
+        "ftp://8.8.8.8/",
+    ],
+)
+def test_url_guard_blocks_internal_addresses(url):
+    from services.url_guard import UnsafeURLError, assert_public_url
+
+    with pytest.raises(UnsafeURLError):
+        assert_public_url(url)
+
+
+def test_url_guard_allows_public_literal_ip():
+    from services.url_guard import assert_public_url
+
+    assert_public_url("https://8.8.8.8/")  # literal IP: no DNS lookup needed
+
+
+class _FakeResp:
+    def __init__(self, status=200, headers=None, chunks=(b"<html></html>",)):
+        self.status_code = status
+        self.headers = headers or {}
+        self._chunks = chunks
+        self.url = ""
+
+    def iter_content(self, chunk_size=1):
+        yield from self._chunks
+
+    def close(self):
+        pass
+
+
+class _FakeSession:
+    def __init__(self, responses):
+        self._responses = list(responses)
+        self.requested = []
+
+    def get(self, url, **_kwargs):
+        self.requested.append(url)
+        return self._responses.pop(0)
+
+
+def test_safe_get_checks_redirect_target_before_requesting_it():
+    from crawler.engine import _safe_get
+
+    session = _FakeSession([_FakeResp(302, {"Location": "http://127.0.0.1:8000/projects"})])
+    with pytest.raises(requests.exceptions.RequestException):
+        _safe_get(session, "https://8.8.8.8/start", timeout=5)
+    # The internal target must never have been requested.
+    assert session.requested == ["https://8.8.8.8/start"]
+
+
+def test_safe_get_caps_response_size():
+    from crawler.engine import MAX_BODY_BYTES, _safe_get
+
+    big = (b"x" * 65536 for _ in range(MAX_BODY_BYTES // 65536 + 2))
+    session = _FakeSession([_FakeResp(200, chunks=big)])
+    with pytest.raises(requests.exceptions.RequestException, match="بزرگ‌تر"):
+        _safe_get(session, "https://8.8.8.8/big", timeout=5)
+
+
+# --- ingest encodings --------------------------------------------------------
+
+class _Upload:
+    def __init__(self, data: bytes, name: str):
+        self._data = data
+        self.name = name
+
+    def getvalue(self):
+        return self._data
+
+
+def test_cp1256_persian_csv_with_even_length_is_read_correctly():
+    from services import ingest
+
+    text = "url,query,clicks\nhttps://ex.test/a,سنگ قبر,40\nhttps://ex.test/bb,سنگ مرمر,12\n"
+    raw = text.encode("cp1256")
+    if len(raw) % 2:
+        raw += b" "  # force the even length that used to be mis-decoded as UTF-16
+    df = ingest.read_file(_Upload(raw, "gsc.csv"))
+    assert df.iloc[0]["query"] == "سنگ قبر"
+
+
+def test_utf16_with_bom_is_read():
+    from services import ingest
+
+    raw = "url,clicks\nhttps://ex.test/a,1\n".encode("utf-16")  # includes BOM
+    df = ingest.read_file(_Upload(raw, "x.csv"))
+    assert df["url"].tolist() == ["https://ex.test/a"]
+
+
+def test_empty_file_gives_persian_error():
+    from services import ingest
+
+    with pytest.raises(ValueError, match="خالی"):
+        ingest.read_file(_Upload(b"", "empty.csv"))
+
+
+# --- Frog column mapping -----------------------------------------------------
+
+def test_frog_rename_map_keeps_user_choice_translatable():
+    from domain import frog_import
+
+    cols = ["Address", "Status Code", "Title 1", "My Col"]
+    renames = frog_import.frog_rename_map(cols)
+    assert renames["Address"] == "url"
+    assert renames["Title 1"] == "title"
+    assert "My Col" not in renames  # untouched columns are not renamed
+
+
+# --- notifications -----------------------------------------------------------
+
+def test_email_html_escapes_crawled_values():
+    from services import notify_channels
+
+    html = notify_channels._html_email(
+        "T", "I", [("عنوان صفحه", "<img src=x onerror=alert(1)>")]
+    )
+    assert "<img src=x" not in html
+    assert "&lt;img src=x onerror=alert(1)&gt;" in html
+
+
+def test_blank_password_keeps_stored_password():
+    from services import notify_channels
+
+    notify_channels.save_settings({"smtp_host": "smtp.test", "smtp_password": "secret-1"})
+    notify_channels.save_settings({"smtp_host": "smtp.test", "smtp_password": "  "})
+    assert notify_channels.load_settings()["smtp_password"] == "secret-1"
+
+
+def test_settings_file_is_owner_only():
+    import os
+    import stat
+
+    from services import notify_channels
+
+    notify_channels.save_settings({"smtp_host": "smtp.test"})
+    mode = stat.S_IMODE(os.stat(notify_channels.SETTINGS_PATH).st_mode)
+    assert mode & 0o077 == 0
+
+
+def test_telegram_token_is_redacted_from_errors():
+    from services.notify_channels import _redact_token
+
+    msg = "connection failed for https://api.telegram.org/bot123456:ABC-def_x/sendMessage"
+    out = _redact_token(msg, "123456:ABC-def_x")
+    assert "ABC-def_x" not in out
+    assert "123456:" not in out
+
+
+# --- job file concurrency ----------------------------------------------------
+
+def test_concurrent_job_updates_keep_file_valid_and_cancel_flag():
+    from crawler import worker
+
+    job_id = "concur000001"
+    worker._write(job_id, {"id": job_id, "status": "running", "cancel": False, "events": []})
+
+    def progress(n):
+        for i in range(40):
+            done = n * 100 + i
+            worker._update(job_id, lambda j, d=done: j.update(progress={"done": d}))
+
+    threads = [threading.Thread(target=progress, args=(n,)) for n in range(4)]
+    cancel = threading.Thread(target=worker.cancel_job, args=(job_id,))
+    for t in threads:
+        t.start()
+    cancel.start()
+    for t in threads + [cancel]:
+        t.join()
+
+    job = worker._read(job_id)
+    assert job is not None, "job file must stay valid JSON"
+    assert job["cancel"] is True
+    assert job["status"] == "cancelling"
+    assert not list(worker.JOBS_DIR.glob(".*.tmp")), "no temp files left behind"

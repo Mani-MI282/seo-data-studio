@@ -7,9 +7,9 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Optional
 
-ROOT = Path(__file__).resolve().parent / "data"
-ROOT.mkdir(exist_ok=True)
-FILE = ROOT / "schedules.json"
+from services.paths import DATA_DIR
+
+FILE = DATA_DIR / "schedules.json"
 
 
 def _load() -> list[dict]:
