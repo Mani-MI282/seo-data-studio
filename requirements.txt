@@ -1,6 +1,6 @@
 # SEO Data Studio — runtime (Python 3.12)
 # UI
-streamlit>=1.40,<2
+streamlit>=1.69.0,<2
 
 # Data
 pandas>=2.2,<3
