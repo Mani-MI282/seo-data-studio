@@ -120,6 +120,12 @@ def add_record(p, kind, payload):
     )
 
 
+def delete_record(p, kind, rid):
+    """Delete one record, only if it belongs to this project and kind."""
+    with conn() as c:
+        c.execute("DELETE FROM records WHERE id=? AND project=? AND kind=?", (rid, p, kind))
+
+
 def records(p, kind):
     return [
         dict(id=r["id"], created=r["created"], **json.loads(r["payload"]))

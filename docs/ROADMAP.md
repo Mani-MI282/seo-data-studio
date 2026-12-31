@@ -42,10 +42,15 @@
 - ✅ جلوگیری از پردازش دوباره در rerun — `app.py` (`ingest_saved_hashes`)
 
 ## فاز ۳ — جدول‌های حرفه‌ای
-- فیلتر چندستونه، ذخیره فیلتر، فیلتر آماده
-- انتخاب ستون، Freeze URL، خروجی انتخاب‌شده
-- رنگ‌بندی شرطی
-- جست‌وجوی داخل جدول
+- ✅ فیلتر چندستونه (تا ۳ شرط، AND) — `domain/table_view.py`، `tests/test_table_view.py`
+- ✅ ذخیره فیلتر به‌ازای پروژه و حذف آن — `services/projects.py` (`save_view`)، `tests/test_table_tools_ui.py`
+- ✅ فیلتر آماده (کارت‌های خطا/بدون title/…) — `domain/filters_tasks.py` (از قبل)
+- ✅ انتخاب ستون نمایش — `ui/views/table_tools.py`
+- ✅ Freeze URL با `st.column_config(pinned=True)` — `ui/views/table_tools.py` (Streamlit 1.69 این گزینه را دارد)
+- ✅ خروجی CSV/Excel همان ردیف‌های فیلترشده و ستون‌های انتخاب‌شده — `app.py` (جدول صفحات خزش)
+- ❌ رنگ‌بندی شرطی: هنوز پیاده نشده
+- ✅ جست‌وجوی داخل جدول — `domain/table_view.py` (`filter_rows`)
+- ⚠️ ابزار جدول فعلاً فقط روی «جدول صفحات استخراج‌شده» خزش است؛ جدول‌های صفحه «تحلیل داده» هنوز از ابزار جدید استفاده نمی‌کنند
 
 ## فاز ۴ — خزشگر HTML
 - ❌ httpx: موتور همچنان از `requests` استفاده می‌کند (`crawler/engine.py`)؛ تصمیم فعلی: تغییر کتابخانه لازم نیست

@@ -49,6 +49,7 @@ from ui.layout import (
 )
 from ui.nav import label_for
 from ui.theme import get_theme_mode, inject_theme, set_theme_mode
+from ui.views import table_tools
 
 st.set_page_config(
     page_title="SEO Data Studio",
@@ -925,8 +926,14 @@ elif nav == "crawler":
                 st.dataframe(pages_df[["url"] + custom_cols].head(30), use_container_width=True)
 
             st.markdown("**جدول صفحات استخراج‌شده**")
-            st.dataframe(pages_df, use_container_width=True, height=380)
-            downloads({"crawl_pages": pages_df})
+            shown_pages = table_tools.render_table_tools(
+                pages_df,
+                key=f"pages_{project_id}_{jid}",
+                saved_views=project_store.list_views(project_id),
+                on_save=lambda name, state: project_store.save_view(project_id, name, state),
+                on_delete=lambda vid: project_store.delete_view(project_id, vid),
+            )
+            downloads({"crawl_pages": shown_pages})
 
             # health mini
             h = scoring.score_from_crawl(pages_df)

@@ -135,3 +135,28 @@ def list_mappings(project_id: int) -> list[dict]:
     for r in rows:
         r["mapping"] = json.loads(r.pop("payload") or "{}")
     return rows
+
+
+VIEW_KIND = "saved_table_view"
+
+
+def save_view(project_id: int, name: str, state: dict) -> int:
+    """Store a named table view (search, filter rules, visible columns) for this project."""
+    clean_name = _clean_text(name, 80)
+    if not clean_name:
+        raise ValueError("نام فیلتر را وارد کنید.")
+    payload = {
+        "name": clean_name,
+        "search": str(state.get("search", ""))[:200],
+        "rules": list(state.get("rules", []))[:10],
+        "columns": list(state.get("columns", []))[:100],
+    }
+    return db.add_record(project_id, VIEW_KIND, payload)
+
+
+def list_views(project_id: int) -> list[dict]:
+    return db.records(project_id, VIEW_KIND)
+
+
+def delete_view(project_id: int, view_id: int) -> None:
+    db.delete_record(project_id, VIEW_KIND, view_id)
