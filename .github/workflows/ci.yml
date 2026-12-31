@@ -80,6 +80,6 @@ jobs:
         with:
           fetch-depth: 0  # scan the whole history, not only the last commit
       # Blocking: a leaked token in any commit fails the build.
-      - uses: gitleaks/gitleaks-action@v2.3.9
+      - uses: gitleaks/gitleaks-action@v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
