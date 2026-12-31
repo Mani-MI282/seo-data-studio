@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 import time
-import xml.etree.ElementTree as ET
+from defusedxml import ElementTree as ET  # safe parsing of untrusted sitemaps
 from collections import deque
 from dataclasses import dataclass, field, asdict
 from typing import Callable, Optional
