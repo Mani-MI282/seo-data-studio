@@ -247,3 +247,62 @@ def test_concurrent_job_updates_keep_file_valid_and_cancel_flag():
     assert job["cancel"] is True
     assert job["status"] == "cancelling"
     assert not list(worker.JOBS_DIR.glob(".*.tmp")), "no temp files left behind"
+
+
+# --- snapshot digest + demo project -------------------------------------------
+
+def test_migration_backfills_digest_from_legacy_filename(tmp_path, monkeypatch):
+    import sqlite3
+
+    import services.db as db
+
+    legacy = tmp_path / "legacy.sqlite3"
+    raw = sqlite3.connect(legacy)
+    raw.executescript(
+        """CREATE TABLE projects(id INTEGER PRIMARY KEY,name TEXT NOT NULL,domain TEXT,client TEXT,created TEXT);
+        CREATE TABLE snapshots(id INTEGER PRIMARY KEY,project INTEGER REFERENCES projects(id),name TEXT,kind TEXT,created TEXT,rows TEXT,filename TEXT);
+        CREATE TABLE records(id INTEGER PRIMARY KEY,project INTEGER REFERENCES projects(id),kind TEXT,payload TEXT,created TEXT);
+        CREATE TABLE mappings(id INTEGER PRIMARY KEY,project INTEGER REFERENCES projects(id),name TEXT,payload TEXT);
+        INSERT INTO projects(id,name) VALUES (1,'old');
+        INSERT INTO snapshots(project,name,kind,created,rows,filename) VALUES (1,'a.csv','gsc','2026-01-01','{}','a.csv#sha256:deadbeef');"""
+    )
+    raw.commit()
+    raw.close()
+
+    monkeypatch.setattr(db, "DB_PATH", legacy)
+    db.init()
+    rows = db.query("SELECT digest FROM snapshots WHERE project=1")
+    assert rows[0]["digest"] == "deadbeef"
+
+
+def test_duplicate_lookup_is_scoped_to_project_and_digest():
+    import pandas as pd
+
+    import services.db as db
+    from services import ingest
+
+    db.init()
+    p1 = db.execute("INSERT INTO projects(name,domain,client,created) VALUES(?,?,?,?)", ("dup-a", "", "", db.now()))
+    p2 = db.execute("INSERT INTO projects(name,domain,client,created) VALUES(?,?,?,?)", ("dup-b", "", "", db.now()))
+    df = pd.DataFrame({"url": ["https://a.test/"]})
+    sid = db.save_snapshot(p1, "f.csv", "gsc", df, "f.csv#sha256:cafe01", digest="cafe01")
+
+    hit = ingest.find_duplicate_snapshot(p1, "cafe01", db.query)
+    assert hit is not None and hit["id"] == sid
+    assert ingest.find_duplicate_snapshot(p2, "cafe01", db.query) is None
+    assert ingest.find_duplicate_snapshot(p1, "nothere", db.query) is None
+
+
+def test_demo_data_never_lands_in_a_real_project():
+    import pandas as pd
+
+    import services.db as db
+
+    db.init()
+    real = db.execute("INSERT INTO projects(name,domain,client,created) VALUES(?,?,?,?)", ("real-proj", "", "", db.now()))
+    demo_pid = db.get_or_create_demo_project()
+    assert demo_pid != real
+    assert db.get_or_create_demo_project() == demo_pid  # idempotent
+    db.save_snapshot(demo_pid, "[DEMO] x", "gsc", pd.DataFrame({"url": ["u"]}), "demo")
+    real_rows = db.query("SELECT id FROM snapshots WHERE project=?", (real,))
+    assert real_rows == []
