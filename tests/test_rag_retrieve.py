@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import json
 
-from rag_retrieve import retrieve
+from services.rag.rag_retrieve import retrieve
 
 
 def test_retrieve_basic(tmp_path):
