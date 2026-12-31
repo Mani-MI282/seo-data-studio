@@ -110,6 +110,19 @@ def clean(df):
     return d
 
 
+FROG_PROJECT_EXTENSIONS = {"dbseospider", "seospider", "spider"}
+FROG_PROJECT_MESSAGE = (
+    "این فایل پروژه Screaming Frog است و قابل خواندن نیست. "
+    "در Screaming Frog از منوی Bulk Export یا File → Export خروجی CSV یا Excel بگیرید و همان را آپلود کنید."
+)
+
+
+def frog_project_error(filename: str) -> str | None:
+    """Return the Persian rejection message for Screaming Frog project files (.dbseospider), else None."""
+    ext = filename.lower().rsplit(".", 1)[-1] if "." in filename else ""
+    return FROG_PROJECT_MESSAGE if ext in FROG_PROJECT_EXTENSIONS else None
+
+
 URL_KINDS = {"screaming_frog", "crawl", "broken", "backlinks", "links"}
 _URL_OK = re.compile(r"^(https?://|/)\S+$", re.IGNORECASE)
 

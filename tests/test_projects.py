@@ -136,3 +136,14 @@ def test_split_rejected_passes_non_url_sources_through():
     d = pd.DataFrame({"query": ["سئو", ""], "clicks": ["10", "2"]})
     valid, rejected = ingest.split_rejected(d, "gsc")
     assert len(valid) == 2 and rejected.empty
+
+
+@pytest.mark.parametrize("name", ["site.dbseospider", "SITE.DBSEOSPIDER", "crawl.seospider", "x.spider"])
+def test_screaming_frog_project_files_are_rejected_in_persian(name):
+    msg = ingest.frog_project_error(name)
+    assert msg and "CSV" in msg and "Screaming Frog" in msg
+
+
+@pytest.mark.parametrize("name", ["crawl.csv", "export.xlsx", "dbseospider.txt", "spider"])
+def test_normal_inputs_are_not_rejected(name):
+    assert ingest.frog_project_error(name) is None

@@ -556,9 +556,9 @@ elif nav == "ingest":
             st.session_state["ingest_saved_hashes"] = set()
         for i, f in enumerate(files):
             with st.container(border=True):
-                ext = f.name.lower().rsplit(".", 1)[-1] if "." in f.name else ""
-                if ext in ("dbseospider", "seospider", "spider"):
-                    st.error("این فایل پروژه Screaming Frog است. از Bulk Export خروجی CSV/Excel بگیرید.")
+                frog_error = ingest.frog_project_error(f.name)
+                if frog_error:
+                    st.error(frog_error)
                     continue
                 st.markdown(f"**📄 {f.name}** · {len(f.getvalue()):,} بایت")
                 digest = ingest.file_hash(f.getvalue())
