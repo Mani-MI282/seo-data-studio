@@ -10,6 +10,11 @@ from typing import Any, Callable
 import domain.scoring as scoring
 
 
+def rag_dir(data_root: Path, project_id: int) -> Path:
+    """Where a project's RAG package lives: data/rag/<project_id>/chunks.jsonl."""
+    return Path(data_root) / "rag" / str(int(project_id))
+
+
 def _chunk(project_id: int, typ: str, text: str, **meta) -> dict[str, Any]:
     return {
         "project_id": project_id,

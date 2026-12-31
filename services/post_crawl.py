@@ -55,7 +55,7 @@ def run_post_crawl(
             (project_id,),
         )
 
-    out_dir = db.DATA / "exports" / f"project_{project_id}"
+    out_dir = rag_export.rag_dir(db.DATA, project_id)
     try:
         manifest = rag_export.build_rag_package(project, db.load_snapshot, snaps, db.records, out_dir)
         result["rag"] = manifest

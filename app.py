@@ -279,6 +279,23 @@ if nav == "dashboard":
                 pass
             break
 
+    from domain import dashboard as dash_metrics
+
+    dm = dash_metrics.metrics(project_id)
+    dm_cols = st.columns(4)
+    with dm_cols[0]:
+        metric_card("تعداد URL", dm["urls"] if dm["urls"] is not None else "قابل ارزیابی نیست", "آخرین خزش")
+    with dm_cols[1]:
+        metric_card(
+            "خطاهای 4xx",
+            dm["http_4xx"] if dm["http_4xx"] is not None else "قابل ارزیابی نیست",
+            "آخرین خزش",
+            tone="danger" if dm["http_4xx"] else "",
+        )
+    with dm_cols[2]:
+        metric_card("تسک باز", dm["open_tasks"], "وضعیت غیر از «بسته»")
+    with dm_cols[3]:
+        metric_card("آخرین خزش", dm["last_crawl"] or "هنوز نیست", "زمان ذخیره آخرین Snapshot خزش")
     c1, c2, c3, c4 = st.columns(4)
     with c1:
         metric_card("فایل‌های ثبت‌شده", n_snaps, "Snapshotهای پروژه")
@@ -1497,7 +1514,7 @@ elif nav == "reports":
     render_header("گزارش و پشتیبان", "Excel/Word/CSV · RAG پروپوزال · مدیریتی", "فعال")
     st.markdown("### بسته RAG / پروپوزال")
     st.caption("مشتق از DB — برای اتصال به مدل؛ منبع حقیقت همچنان SQLite است.")
-    out_dir = db.DATA / "exports" / f"project_{project_id}"
+    out_dir = rag_export.rag_dir(db.DATA, project_id)
     c1, c2 = st.columns(2)
     with c1:
         if st.button("ساخت / به‌روز کردن بسته RAG این پروژه", type="primary"):

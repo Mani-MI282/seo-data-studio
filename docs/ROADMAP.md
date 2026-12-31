@@ -107,8 +107,10 @@
 - تشخیص تغییر با Hash / conditional request
 
 ## فاز ۱۲ — داشبورد شخصی‌سازی و AI اختیاری
-- ویجت‌های قابل جابه‌جایی
-- AI فقط با کلید کاربر و تأیید صریح
+- ❌ ویجت‌های قابل جابه‌جایی: ساخته نشده
+- ✅ داشبورد فقط شاخص: تعداد URL، خطاهای 4xx، تسک باز، زمان آخرین خزش؛ بدون داده ساختگی (نبود خزش = «قابل ارزیابی نیست») — `domain/dashboard.py`، `app.py`، `tests/test_rag_and_dashboard.py`
+- ✅ RAG بعد از هر خزش در `data/rag/<project_id>/chunks.jsonl` نوشته می‌شود؛ بدون کلید OpenAI با embedding محلی (`local_hash`) و بدون کرش — `services/rag/rag_export.py` (`rag_dir`)، `services/post_crawl.py`
+- ❌ AI با کلید کاربر و تأیید صریح: این مرحله کامل بررسی نشده؛ کلید OpenAI فقط در session است و جریان تأیید صریح در UI هنوز به‌طور جداگانه تست نشده
 
 ---
 
