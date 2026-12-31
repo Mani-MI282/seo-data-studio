@@ -63,9 +63,10 @@
 - ℹ️ موتور HTTP همچنان `requests` است؛ httpx در این فاز عوض نشده
 
 ## فاز ۵ — خزش آزمایشی و استخراج اختصاصی
-- تست ۵/۱۰/۲۰ صفحه
-- CSS Selector / XPath / JSON-LD
-- الگوهای استخراج per-project
+- ✅ خزش آزمایشی ۵ / ۱۰ / ۲۰ صفحه؛ یک job جدا با `trial: true` که قبل از خزش کامل بررسی می‌شود — `crawler/trial.py`، `app.py`، `tests/test_trial_and_patterns.py`
+- ✅ الگوهای CSS و JSON-LD به‌ازای هر پروژه (جدول `records` با نوع `extract_pattern`) — `crawler/patterns.py`
+- ✅ اعمال الگوهای پروژه روی یک HTML نمونه، بدون شبکه — تب «الگوی استخراج» در `app.py`، `tests/test_trial_and_patterns.py`
+- ℹ️ XPath: `crawler/patterns.py` روش `xpath` را با lxml دارد و حذف نشده است. فقط روی HTML داخلی اجرا می‌شود و هیچ درخواست شبکه‌ای نمی‌زند. برای الگوهای ساده CSS پیشنهاد می‌شود.
 
 ## فاز ۶ — تحلیل فنی، محتوا، لینک داخلی، پرونده URL
 - ماژول مسائل فنی با شدت و پیشنهاد

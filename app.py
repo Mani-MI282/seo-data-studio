@@ -36,6 +36,8 @@ import services.rag.rag_retrieve as rag_retrieve
 import services.rag.rag_vector as rag_vector
 import services.scheduler as scheduler
 import services.system_health as system_health
+from crawler import trial
+from crawler.patterns import extract_with_patterns
 from domain.link_graph import summarize_links
 from ui.layout import (
     action_row,
@@ -774,6 +776,24 @@ elif nav == "crawler":
         else:
             st.info("الگویی نیست — قالب فروشگاهی را بارگذاری کنید.")
 
+        st.markdown("#### تست الگوها روی یک HTML نمونه")
+        st.caption("HTML یک صفحه را بچسبانید. الگوهای همین پروژه روی آن اجرا می‌شوند؛ هیچ درخواست شبکه‌ای ارسال نمی‌شود.")
+        sample_html = st.text_area("HTML صفحه نمونه", height=160, key="pat_sample_html")
+        if st.button("اعمال الگوها روی این HTML", key="pat_test_btn"):
+            if not sample_html.strip():
+                st.warning("ابتدا HTML صفحه را وارد کنید.")
+            elif not pats:
+                st.warning("ابتدا حداقل یک الگو ذخیره کنید.")
+            else:
+                extracted = extract_with_patterns(
+                    sample_html, [{k: r.get(k) for k in ("name", "method", "expr", "attr")} for r in pats]
+                )
+                st.dataframe(
+                    pd.DataFrame([{"فیلد": k, "مقدار استخراج‌شده": v or "—"} for k, v in extracted.items()]),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
     pattern_list = [
         {
             "name": r.get("name"),
@@ -983,13 +1003,20 @@ elif nav == "crawler":
             with d3:
                 include_pat = st.text_input("Include regex", "")
                 exclude_pat = st.text_input("Exclude regex", "")
-            run_test = st.form_submit_button("خزش آزمایشی ۵ صفحه", use_container_width=True)
+            trial_size = st.selectbox(
+                "اندازه خزش آزمایشی",
+                list(trial.TRIAL_SIZES),
+                index=0,
+                format_func=lambda n: f"{n} صفحه",
+                help="نتیجهٔ آزمایش را قبل از خزش کامل بررسی کنید.",
+            )
+            run_test = st.form_submit_button("خزش آزمایشی", use_container_width=True)
             run_bg = st.form_submit_button("شروع خزش کامل در پس‌زمینه", type="primary", use_container_width=True)
 
         if (run_bg or run_test) and start_url.strip():
             cfg_dict = dict(
                 start_url=start_url.strip(),
-                max_pages=5 if run_test else int(max_pages),
+                max_pages=int(max_pages),
                 max_depth=int(max_depth),
                 delay_seconds=float(delay),
                 timeout=float(timeout),
@@ -1000,6 +1027,11 @@ elif nav == "crawler":
                 include_pattern=include_pat.strip(),
                 exclude_pattern=exclude_pat.strip(),
                 custom_patterns=pattern_list,
+            )
+            cfg_dict = (
+                trial.trial_config(cfg_dict, int(trial_size))
+                if run_test
+                else trial.full_config(cfg_dict, int(max_pages))
             )
             jid = start_job(project_id, cfg_dict, pattern_list)
             st.session_state["active_crawl_job"] = jid
