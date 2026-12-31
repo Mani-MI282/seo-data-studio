@@ -13,6 +13,7 @@ from services.paths import DATA_DIR
 
 # --- data location -----------------------------------------------------------
 
+
 def test_db_and_jobs_live_under_data_dir():
     import services.db as db
     from crawler import worker
@@ -32,6 +33,7 @@ def test_persistent_modules_use_data_dir():
 
 # --- database ----------------------------------------------------------------
 
+
 def test_snapshot_round_trip_and_missing_snapshot_message():
     import services.db as db
 
@@ -47,6 +49,7 @@ def test_snapshot_round_trip_and_missing_snapshot_message():
 
 # --- CORS --------------------------------------------------------------------
 
+
 def test_cors_rejects_foreign_origin_and_never_allows_credentials():
     from api.main import app
 
@@ -60,6 +63,7 @@ def test_cors_rejects_foreign_origin_and_never_allows_credentials():
 
 
 # --- SSRF guard --------------------------------------------------------------
+
 
 @pytest.mark.parametrize(
     "url",
@@ -111,6 +115,7 @@ def test_safe_get_checks_redirect_target_before_requesting_it(monkeypatch):
 
 
 # --- DNS-rebinding protection: connect to the validated IP ---------------------
+
 
 def _serve(handler_cls, tls_cert=None):
     import http.server
@@ -205,10 +210,26 @@ def _make_cert(tmp_path, cn):
     import subprocess
 
     subprocess.run(
-        ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
-         "-keyout", str(key), "-out", str(cert), "-subj", f"/CN={cn}",
-         "-addext", f"subjectAltName=DNS:{cn}"],
-        check=True, capture_output=True,
+        [
+            "openssl",
+            "req",
+            "-x509",
+            "-newkey",
+            "rsa:2048",
+            "-nodes",
+            "-days",
+            "1",
+            "-keyout",
+            str(key),
+            "-out",
+            str(cert),
+            "-subj",
+            f"/CN={cn}",
+            "-addext",
+            f"subjectAltName=DNS:{cn}",
+        ],
+        check=True,
+        capture_output=True,
     )
     return cert, key
 
@@ -251,6 +272,7 @@ def test_pinned_https_rejects_certificate_for_another_name(monkeypatch, tmp_path
 
 # --- ingest encodings --------------------------------------------------------
 
+
 class _Upload:
     def __init__(self, data: bytes, name: str):
         self._data = data
@@ -288,6 +310,7 @@ def test_empty_file_gives_persian_error():
 
 # --- Frog column mapping -----------------------------------------------------
 
+
 def test_frog_rename_map_keeps_user_choice_translatable():
     from domain import frog_import
 
@@ -300,12 +323,11 @@ def test_frog_rename_map_keeps_user_choice_translatable():
 
 # --- notifications -----------------------------------------------------------
 
+
 def test_email_html_escapes_crawled_values():
     from services import notify_channels
 
-    html = notify_channels._html_email(
-        "T", "I", [("عنوان صفحه", "<img src=x onerror=alert(1)>")]
-    )
+    html = notify_channels._html_email("T", "I", [("عنوان صفحه", "<img src=x onerror=alert(1)>")])
     assert "<img src=x" not in html
     assert "&lt;img src=x onerror=alert(1)&gt;" in html
 
@@ -340,6 +362,7 @@ def test_telegram_token_is_redacted_from_errors():
 
 # --- job file concurrency ----------------------------------------------------
 
+
 def test_concurrent_job_updates_keep_file_valid_and_cancel_flag():
     from crawler import worker
 
@@ -367,6 +390,7 @@ def test_concurrent_job_updates_keep_file_valid_and_cancel_flag():
 
 
 # --- snapshot digest + demo project -------------------------------------------
+
 
 def test_migration_backfills_digest_from_legacy_filename(tmp_path, monkeypatch):
     import sqlite3
@@ -416,7 +440,9 @@ def test_demo_data_never_lands_in_a_real_project():
     import services.db as db
 
     db.init()
-    real = db.execute("INSERT INTO projects(name,domain,client,created) VALUES(?,?,?,?)", ("real-proj", "", "", db.now()))
+    real = db.execute(
+        "INSERT INTO projects(name,domain,client,created) VALUES(?,?,?,?)", ("real-proj", "", "", db.now())
+    )
     demo_pid = db.get_or_create_demo_project()
     assert demo_pid != real
     assert db.get_or_create_demo_project() == demo_pid  # idempotent

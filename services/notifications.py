@@ -1,4 +1,5 @@
 """Simple in-app notifications persisted under data/notifications.json."""
+
 from __future__ import annotations
 
 import json

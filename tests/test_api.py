@@ -10,6 +10,7 @@ from api.main import app
 
 client = TestClient(app)
 
+
 def test_root_and_health():
     r = client.get("/")
     assert r.status_code == 200
@@ -17,6 +18,7 @@ def test_root_and_health():
     h = client.get("/health")
     assert h.status_code == 200
     assert "status" in h.json()
+
 
 def test_create_and_list_project():
     db.init()

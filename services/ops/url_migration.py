@@ -1,12 +1,15 @@
 """URL migration map rows."""
+
 from __future__ import annotations
 
 from typing import Any
 
 STATUSES = ["پیشنهادی", "در طراحی", "در کد", "روی سرور", "تأیید خزش"]
 
+
 def make_row(source: str, target: str, code: int = 301, status: str = "پیشنهادی") -> dict[str, Any]:
     return {"source": source, "target": target, "code": code, "status": status}
+
 
 def progress(rows: list[dict]) -> dict:
     if not rows:

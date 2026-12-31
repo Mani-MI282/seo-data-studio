@@ -1,4 +1,5 @@
 """Compare two crawl snapshots: new/removed URLs, title/status/meta/h1 changes."""
+
 from __future__ import annotations
 
 import pandas as pd
@@ -25,8 +26,12 @@ def compare_crawls(old_df: pd.DataFrame, new_df: pd.DataFrame, url_col: str = "u
     common = sorted(old_set & new_set)
 
     out: dict[str, pd.DataFrame] = {
-        "URLهای جدید": n.loc[added].reset_index().rename(columns={"_u": "url"}) if added else pd.DataFrame(columns=["url"]),
-        "URLهای حذف‌شده از پوشش": o.loc[removed].reset_index().rename(columns={"_u": "url"}) if removed else pd.DataFrame(columns=["url"]),
+        "URLهای جدید": (
+            n.loc[added].reset_index().rename(columns={"_u": "url"}) if added else pd.DataFrame(columns=["url"])
+        ),
+        "URLهای حذف‌شده از پوشش": (
+            o.loc[removed].reset_index().rename(columns={"_u": "url"}) if removed else pd.DataFrame(columns=["url"])
+        ),
     }
 
     change_rows = []

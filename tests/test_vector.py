@@ -12,6 +12,7 @@ def test_hash_cosine():
     b = _hash_embed("404 broken page")
     assert _cosine(a, b) > 0.1
 
+
 def test_build_and_search(tmp_path):
     (tmp_path / "chunks.jsonl").write_text(
         json.dumps({"type": "page", "text": "url /x status 404 title missing", "url": "/x"}, ensure_ascii=False)

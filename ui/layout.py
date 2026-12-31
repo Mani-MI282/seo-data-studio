@@ -1,4 +1,5 @@
 """UI shell — native Streamlit only (no raw HTML content blocks)."""
+
 from __future__ import annotations
 
 from typing import Optional
@@ -19,10 +20,7 @@ def render_sidebar(projects, active_project_id, current_nav):
         project_id = active_project_id
         st.caption("پروژه")
         if projects:
-            labels = {
-                r["id"]: f"{r['name']}" + (f" · {r['domain']}" if r.get("domain") else "")
-                for r in projects
-            }
+            labels = {r["id"]: f"{r['name']}" + (f" · {r['domain']}" if r.get("domain") else "") for r in projects}
             ids = [r["id"] for r in projects]
             idx = ids.index(active_project_id) if active_project_id in ids else 0
             project_id = st.selectbox(

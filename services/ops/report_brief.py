@@ -1,4 +1,5 @@
 """15-minute report readiness + brief text."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -20,6 +21,7 @@ def readiness(has_crawl: bool, open_tasks: int, has_war_log: bool) -> dict[str, 
     else:
         gaps.append("War Log خالی است")
     return {"score": score, "ready": score >= 70, "gaps": gaps}
+
 
 def brief_markdown(project_name: str, health_score, must: list[str], war_lines: list[str]) -> str:
     lines = [

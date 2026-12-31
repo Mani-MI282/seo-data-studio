@@ -4,6 +4,7 @@ Each check reports how many HTML pages fail it and a sample of URLs.
 A check whose column is missing from the snapshot is marked
 ``not_evaluable`` instead of being reported as passing or failing.
 """
+
 from __future__ import annotations
 
 from typing import Any
@@ -100,12 +101,23 @@ def analyze_onpage(df: pd.DataFrame | None, links_df: pd.DataFrame | None = None
     if "title" in pages.columns:
         t = _text(pages["title"])
         ln = t.str.len()
-        checks.append(_result("title_short", f"Title کوتاه‌تر از {TITLE_MIN} کاراکتر", "medium",
-                              urls_of((ln > 0) & (ln < TITLE_MIN)), total))
-        checks.append(_result("title_long", f"Title بلندتر از {TITLE_MAX} کاراکتر", "low",
-                              urls_of(ln > TITLE_MAX), total))
-        checks.append(_result("title_duplicate", "Title تکراری بین صفحات", "high",
-                              urls_of((ln > 0) & t.duplicated(keep=False)), total))
+        checks.append(
+            _result(
+                "title_short",
+                f"Title کوتاه‌تر از {TITLE_MIN} کاراکتر",
+                "medium",
+                urls_of((ln > 0) & (ln < TITLE_MIN)),
+                total,
+            )
+        )
+        checks.append(
+            _result("title_long", f"Title بلندتر از {TITLE_MAX} کاراکتر", "low", urls_of(ln > TITLE_MAX), total)
+        )
+        checks.append(
+            _result(
+                "title_duplicate", "Title تکراری بین صفحات", "high", urls_of((ln > 0) & t.duplicated(keep=False)), total
+            )
+        )
     else:
         checks.append(_not_evaluable("title_short", f"Title کوتاه‌تر از {TITLE_MIN} کاراکتر", "ستون title در داده نیست"))
 
@@ -113,33 +125,38 @@ def analyze_onpage(df: pd.DataFrame | None, links_df: pd.DataFrame | None = None
     if "meta" in pages.columns:
         m = _text(pages["meta"])
         ln = m.str.len()
-        checks.append(_result("meta_missing", "بدون meta description", "high",
-                              urls_of(ln == 0), total))
-        checks.append(_result("meta_short", f"Meta کوتاه‌تر از {META_MIN} کاراکتر", "low",
-                              urls_of((ln > 0) & (ln < META_MIN)), total))
-        checks.append(_result("meta_long", f"Meta بلندتر از {META_MAX} کاراکتر", "low",
-                              urls_of(ln > META_MAX), total))
-        checks.append(_result("meta_duplicate", "Meta تکراری بین صفحات", "medium",
-                              urls_of((ln > 0) & m.duplicated(keep=False)), total))
+        checks.append(_result("meta_missing", "بدون meta description", "high", urls_of(ln == 0), total))
+        checks.append(
+            _result(
+                "meta_short", f"Meta کوتاه‌تر از {META_MIN} کاراکتر", "low", urls_of((ln > 0) & (ln < META_MIN)), total
+            )
+        )
+        checks.append(_result("meta_long", f"Meta بلندتر از {META_MAX} کاراکتر", "low", urls_of(ln > META_MAX), total))
+        checks.append(
+            _result(
+                "meta_duplicate", "Meta تکراری بین صفحات", "medium", urls_of((ln > 0) & m.duplicated(keep=False)), total
+            )
+        )
     else:
         checks.append(_not_evaluable("meta_missing", "بدون meta description", "ستون meta در داده نیست"))
 
     # --- H1 count (needs the crawler's h1_count column) ---
     if "h1_count" in pages.columns:
         c = pd.to_numeric(pages["h1_count"], errors="coerce").fillna(0)
-        checks.append(_result("h1_multiple", "بیش از یک H1 در صفحه", "medium",
-                              urls_of(c > 1), total))
+        checks.append(_result("h1_multiple", "بیش از یک H1 در صفحه", "medium", urls_of(c > 1), total))
     else:
         checks.append(_not_evaluable("h1_multiple", "بیش از یک H1 در صفحه", "ستون h1_count در داده نیست"))
 
     # --- Images without alt text ---
     if "images_no_alt" in pages.columns:
         na = pd.to_numeric(pages["images_no_alt"], errors="coerce").fillna(0)
-        checks.append(_result("images_no_alt", "صفحه با تصویر بدون alt", "medium",
-                              urls_of(na > 0), total))
+        checks.append(_result("images_no_alt", "صفحه با تصویر بدون alt", "medium", urls_of(na > 0), total))
     else:
-        checks.append(_not_evaluable("images_no_alt", "صفحه با تصویر بدون alt",
-                                     "ستون images_no_alt در داده نیست (خزش بدون استخراج تصویر)"))
+        checks.append(
+            _not_evaluable(
+                "images_no_alt", "صفحه با تصویر بدون alt", "ستون images_no_alt در داده نیست (خزش بدون استخراج تصویر)"
+            )
+        )
 
     # --- Canonical pointing away from the page itself ---
     if "canonical" in pages.columns:
@@ -147,25 +164,25 @@ def analyze_onpage(df: pd.DataFrame | None, links_df: pd.DataFrame | None = None
         own = pages["final_url"] if "final_url" in pages.columns else pages.get("url", can)
         own = own.fillna("").astype(str)
         mismatch = (can != "") & (can.map(_norm_url) != own.map(_norm_url))
-        checks.append(_result("canonical_mismatch", "Canonical به صفحه دیگری اشاره می‌کند", "medium",
-                              urls_of(mismatch), total))
+        checks.append(
+            _result("canonical_mismatch", "Canonical به صفحه دیگری اشاره می‌کند", "medium", urls_of(mismatch), total)
+        )
     else:
         checks.append(_not_evaluable("canonical_mismatch", "Canonical ناهماهنگ", "ستون canonical در داده نیست"))
 
     # --- Redirect chain: the page was reached through two or more redirects ---
     if "redirect_hops" in pages.columns:
         hops = pd.to_numeric(pages["redirect_hops"], errors="coerce").fillna(0)
-        checks.append(_result("redirect_chain", "زنجیره redirect بیش از یک مرحله", "medium",
-                              urls_of(hops >= 2), total))
+        checks.append(_result("redirect_chain", "زنجیره redirect بیش از یک مرحله", "medium", urls_of(hops >= 2), total))
     else:
-        checks.append(_not_evaluable("redirect_chain", "زنجیره redirect بیش از یک مرحله",
-                                     "ستون redirect_hops در داده نیست"))
+        checks.append(
+            _not_evaluable("redirect_chain", "زنجیره redirect بیش از یک مرحله", "ستون redirect_hops در داده نیست")
+        )
 
     # --- Open Graph and Twitter Card ---
     if "og_title" in pages.columns:
         og = pd.to_numeric(pages["og_title"], errors="coerce").fillna(0)
-        checks.append(_result("og_missing", "بدون Open Graph (og:title)", "low",
-                              urls_of(og == 0), total))
+        checks.append(_result("og_missing", "بدون Open Graph (og:title)", "low", urls_of(og == 0), total))
     else:
         checks.append(_not_evaluable("og_missing", "بدون Open Graph (og:title)", "ستون og_title در داده نیست"))
 
@@ -180,17 +197,24 @@ def analyze_onpage(df: pd.DataFrame | None, links_df: pd.DataFrame | None = None
         has_bc = pages["schema_types"].fillna("").astype(str).str.contains("BreadcrumbList", regex=False)
         ref = pages["final_url"] if "final_url" in pages.columns else pages.get("url", pages["schema_types"])
         segs = ref.fillna("").astype(str).map(_path_segments)
-        checks.append(_result("breadcrumb_missing", "صفحه عمیق بدون BreadcrumbList", "low",
-                              urls_of((segs >= 2) & ~has_bc), total))
+        checks.append(
+            _result("breadcrumb_missing", "صفحه عمیق بدون BreadcrumbList", "low", urls_of((segs >= 2) & ~has_bc), total)
+        )
     else:
-        checks.append(_not_evaluable("breadcrumb_missing", "صفحه عمیق بدون BreadcrumbList",
-                                     "ستون schema_types در داده نیست"))
+        checks.append(
+            _not_evaluable("breadcrumb_missing", "صفحه عمیق بدون BreadcrumbList", "ستون schema_types در داده نیست")
+        )
 
     # --- Security headers (only where the HTTP path captured response headers) ---
     if "headers_captured" in pages.columns:
         captured = pd.to_numeric(pages["headers_captured"], errors="coerce").fillna(0) == 1
-        https = (pages["final_url"] if "final_url" in pages.columns else pages.get("url", pages["status"])
-                 ).fillna("").astype(str).str.lower().str.startswith("https://")
+        https = (
+            (pages["final_url"] if "final_url" in pages.columns else pages.get("url", pages["status"]))
+            .fillna("")
+            .astype(str)
+            .str.lower()
+            .str.startswith("https://")
+        )
         for code, col, label, needs_https in [
             ("hsts_missing", "hdr_hsts", "بدون HSTS (Strict-Transport-Security)", True),
             ("csp_missing", "hdr_csp", "بدون Content-Security-Policy", False),
@@ -205,9 +229,11 @@ def analyze_onpage(df: pd.DataFrame | None, links_df: pd.DataFrame | None = None
                 mask = mask & https
             checks.append(_result(code, label, "low", urls_of(mask), total))
     else:
-        for code, label in [("hsts_missing", "بدون HSTS (Strict-Transport-Security)"),
-                            ("csp_missing", "بدون Content-Security-Policy"),
-                            ("xcto_missing", "بدون X-Content-Type-Options")]:
+        for code, label in [
+            ("hsts_missing", "بدون HSTS (Strict-Transport-Security)"),
+            ("csp_missing", "بدون Content-Security-Policy"),
+            ("xcto_missing", "بدون X-Content-Type-Options"),
+        ]:
             checks.append(_not_evaluable(code, label, "هدرهای امنیتی در داده نیست (خزش قدیمی یا مرورگر)"))
 
     # --- Orphan pages: crawled, reachable by the crawler, but no internal link points to them ---
@@ -304,11 +330,13 @@ def checks_table(result: dict[str, Any]) -> list[dict[str, Any]]:
     """Rows for display: Persian labels, count as text, sample URLs joined."""
     rows = []
     for c in result.get("checks", []):
-        rows.append({
-            "بررسی": c["label"],
-            "وضعیت": _STATUS_FA.get(c["status"], c["status"]),
-            "شدت": _SEVERITY_FA.get(c["severity"], c["severity"]),
-            "تعداد": "—" if c["count"] is None else f"{c['count']} از {c['total']}",
-            "نمونه URL": "\n".join(c["urls"][:5]),
-        })
+        rows.append(
+            {
+                "بررسی": c["label"],
+                "وضعیت": _STATUS_FA.get(c["status"], c["status"]),
+                "شدت": _SEVERITY_FA.get(c["severity"], c["severity"]),
+                "تعداد": "—" if c["count"] is None else f"{c['count']} از {c['total']}",
+                "نمونه URL": "\n".join(c["urls"][:5]),
+            }
+        )
     return rows

@@ -9,6 +9,7 @@ Polite HTML site crawler for SEO Data Studio.
 - Optional sitemap seed URLs
 - No IP rotation / no CAPTCHA bypass — responsible crawl only
 """
+
 from __future__ import annotations
 
 import json
@@ -225,7 +226,6 @@ def _match_patterns(url: str, include: str, exclude: str) -> bool:
     return True
 
 
-
 def _extract_page(
     url: str,
     final_url: str,
@@ -376,6 +376,7 @@ def _extract_page(
     if getattr(cfg, "custom_patterns", None):
         try:
             from crawler.patterns import extract_with_patterns
+
             extra = extract_with_patterns(html, cfg.custom_patterns or [], final_url)
             for k, v in extra.items():
                 page[f"custom:{k}"] = v
@@ -383,7 +384,6 @@ def _extract_page(
             pass
 
     return page, link_rows, image_rows, discovered
-
 
 
 def _fetch_html(
@@ -401,6 +401,7 @@ def _fetch_html(
             import time as _t
 
             from playwright.sync_api import sync_playwright
+
             t0 = _t.time()
             with sync_playwright() as p:
                 browser = p.chromium.launch(headless=True)
@@ -429,7 +430,6 @@ def _fetch_html(
         "hdr_xcto": resp.headers.get("X-Content-Type-Options", ""),
     }
     return resp.status_code, final_url, html, ctype, elapsed, meta
-
 
 
 def run_crawl(

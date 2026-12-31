@@ -1,4 +1,5 @@
 """Simple project-scoped retrieval over chunks.jsonl — no embedding required."""
+
 from __future__ import annotations
 
 import json
@@ -59,9 +60,7 @@ def retrieve(
         overlap = len(q_toks & t_toks)
         if overlap == 0:
             # substring fallback
-            if q.lower() not in text.lower() and not any(
-                tok in text.lower() for tok in q_toks if len(tok) > 3
-            ):
+            if q.lower() not in text.lower() and not any(tok in text.lower() for tok in q_toks if len(tok) > 3):
                 continue
             overlap = 0.5
         score = overlap / max(len(q_toks), 1)
@@ -84,10 +83,7 @@ def format_context(hits: list[dict[str, Any]], max_chars: int = 6000) -> str:
     total = 0
     for i, h in enumerate(hits, 1):
         c = h["chunk"]
-        block = (
-            f"[{i}] type={c.get('type')} score={h['score']} url={c.get('url') or '-'}\n"
-            f"{c.get('text')}\n"
-        )
+        block = f"[{i}] type={c.get('type')} score={h['score']} url={c.get('url') or '-'}\n" f"{c.get('text')}\n"
         if total + len(block) > max_chars:
             break
         parts.append(block)
@@ -103,8 +99,7 @@ def answer_extractive(query: str, hits: list[dict[str, Any]]) -> str:
     for i, h in enumerate(hits, 1):
         c = h["chunk"]
         lines.append(
-            f"**{i}. [{c.get('type')}]** امتیاز `{h['score']}`"
-            + (f" · `{c.get('url')}`" if c.get("url") else "")
+            f"**{i}. [{c.get('type')}]** امتیاز `{h['score']}`" + (f" · `{c.get('url')}`" if c.get("url") else "")
         )
         text = str(c.get("text") or "")
         lines.append(text[:500] + ("…" if len(text) > 500 else ""))

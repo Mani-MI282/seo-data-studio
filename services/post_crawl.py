@@ -1,4 +1,5 @@
 """Pipeline after successful crawl: tasks + RAG + report + email only."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -18,10 +19,17 @@ import war_log
 
 CRITICAL_FILTERS = ("http_4xx", "missing_title", "missing_h1", "thin_content")
 
-def run_post_crawl(project_id: int, pages: list[dict], stats: Optional[dict] = None, job_id: str = "") -> dict[str, Any]:
+
+def run_post_crawl(
+    project_id: int, pages: list[dict], stats: Optional[dict] = None, job_id: str = ""
+) -> dict[str, Any]:
     result: dict[str, Any] = {
-        "tasks_created": 0, "rag": None, "report_path": None,
-        "email": None, "health": None, "plan": None,
+        "tasks_created": 0,
+        "rag": None,
+        "report_path": None,
+        "email": None,
+        "health": None,
+        "plan": None,
     }
     if not pages:
         return result
@@ -32,9 +40,7 @@ def run_post_crawl(project_id: int, pages: list[dict], stats: Optional[dict] = N
     existing = db.records(project_id, "task")
     created = 0
     for fk in CRITICAL_FILTERS:
-        created += filters_tasks.create_tasks_from_filter(
-            project_id, pages_df, fk, db.add_record, existing, limit=30
-        )
+        created += filters_tasks.create_tasks_from_filter(project_id, pages_df, fk, db.add_record, existing, limit=30)
         existing = db.records(project_id, "task")
     result["tasks_created"] = created
 
@@ -55,6 +61,7 @@ def run_post_crawl(project_id: int, pages: list[dict], stats: Optional[dict] = N
         result["rag"] = manifest
         try:
             import rag_vector
+
             result["vectors"] = rag_vector.build_vectors(out_dir, mode="local_hash")
         except Exception as e:
             result["vectors_error"] = str(e)
@@ -69,14 +76,19 @@ def run_post_crawl(project_id: int, pages: list[dict], stats: Optional[dict] = N
     issues = None
     try:
         import analyze
+
         tables = analyze.analyze(pages_df, "crawl")
         issues = tables.get("موارد بررسی")
     except Exception:
         pass
     try:
         blob = export.managerial_word(
-            project.get("name") or "", project.get("domain") or "",
-            health, pages_df, issues, stats=stats or {},
+            project.get("name") or "",
+            project.get("domain") or "",
+            health,
+            pages_df,
+            issues,
+            stats=stats or {},
         )
         out_dir.mkdir(parents=True, exist_ok=True)
         report_path = out_dir / f"report_{job_id or 'latest'}.docx"
@@ -93,8 +105,10 @@ def run_post_crawl(project_id: int, pages: list[dict], stats: Optional[dict] = N
         db.add_record,
     )
     notifications.add(
-        project_id, "پایان خزش — اتوماسیون",
-        f"تسک جدید: {created} · امتیاز: {score} · job={job_id}", "success",
+        project_id,
+        "پایان خزش — اتوماسیون",
+        f"تسک جدید: {created} · امتیاز: {score} · job={job_id}",
+        "success",
     )
 
     # threshold: email if settings say so

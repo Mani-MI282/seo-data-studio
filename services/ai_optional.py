@@ -1,4 +1,5 @@
 """Optional AI helpers — only runs when user provides API key. Core works offline."""
+
 from __future__ import annotations
 
 import json
@@ -15,8 +16,7 @@ def explain_issues(issues: list[dict], api_key: str, model: str = "gpt-4o-mini")
     sample = issues[:25]
     prompt = (
         "You are an SEO assistant. Explain these crawl issues in Persian, briefly, "
-        "with practical fix suggestions. Do not invent URLs.\n\n"
-        + json.dumps(sample, ensure_ascii=False)[:6000]
+        "with practical fix suggestions. Do not invent URLs.\n\n" + json.dumps(sample, ensure_ascii=False)[:6000]
     )
     body = json.dumps(
         {

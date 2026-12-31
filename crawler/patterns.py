@@ -1,12 +1,23 @@
 """Custom CSS / XPath / attribute extraction patterns (e-commerce friendly)."""
+
 from __future__ import annotations
 
 from bs4 import BeautifulSoup
 
 # Built-in shop-oriented examples (user can clone/edit)
 SHOP_TEMPLATE = [
-    {"name": "نام محصول", "method": "css", "expr": "h1.product-title, h1.product_title, .product-name h1, h1", "attr": ""},
-    {"name": "قیمت", "method": "css", "expr": ".price, .product-price, [itemprop=price], .price-box .price", "attr": ""},
+    {
+        "name": "نام محصول",
+        "method": "css",
+        "expr": "h1.product-title, h1.product_title, .product-name h1, h1",
+        "attr": "",
+    },
+    {
+        "name": "قیمت",
+        "method": "css",
+        "expr": ".price, .product-price, [itemprop=price], .price-box .price",
+        "attr": "",
+    },
     {"name": "موجودی", "method": "css", "expr": ".stock, .availability, [itemprop=availability]", "attr": ""},
     {"name": "SKU", "method": "css", "expr": "[itemprop=sku], .sku, .product-sku", "attr": ""},
     {"name": "دسته‌بندی breadcrumb", "method": "css", "expr": ".breadcrumb li, nav.breadcrumb a", "attr": ""},

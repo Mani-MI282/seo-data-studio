@@ -1,4 +1,5 @@
 """Background crawl worker — thread local OR Redis queue."""
+
 from __future__ import annotations
 
 import json

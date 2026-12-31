@@ -14,6 +14,7 @@ def test_compare():
     r = compare_crawls(a, b)
     assert len(r["تغییرات محتوا/وضعیت"]) == 1
 
+
 def test_filter_404():
     d = pd.DataFrame({"url": ["u"], "status": [404], "title": ["t"]})
     assert len(apply_filter(d, "http_4xx")) == 1

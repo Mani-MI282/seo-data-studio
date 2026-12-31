@@ -6,6 +6,7 @@ import services.db as db
 
 router = APIRouter(tags=["snapshots"])
 
+
 @router.get("/projects/{project_id}/snapshots")
 def list_snapshots(project_id: int):
     db.init()
@@ -16,6 +17,7 @@ def list_snapshots(project_id: int):
         "SELECT id,name,kind,created,filename FROM snapshots WHERE project=? ORDER BY id DESC",
         (project_id,),
     )
+
 
 @router.get("/snapshots/{snapshot_id}/meta")
 def snapshot_meta(snapshot_id: int):

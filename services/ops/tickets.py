@@ -1,4 +1,5 @@
 """Developer SEO tickets from issues — Markdown/JSON export."""
+
 from __future__ import annotations
 
 import json
@@ -14,6 +15,7 @@ def ticket_from_row(url: str, issue_type: str, priority: str = "بالا", accep
         "status": "open",
     }
 
+
 def to_markdown(tickets: list[dict]) -> str:
     lines = ["# SEO Dev Tickets", ""]
     for i, t in enumerate(tickets, 1):
@@ -25,6 +27,7 @@ def to_markdown(tickets: list[dict]) -> str:
             "",
         ]
     return "\n".join(lines)
+
 
 def to_json(tickets: list[dict]) -> str:
     return json.dumps(tickets, ensure_ascii=False, indent=2)

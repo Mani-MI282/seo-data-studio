@@ -1,4 +1,5 @@
 """Screaming Frog CSV/XLSX column mapping → studio crawl-like frame."""
+
 from __future__ import annotations
 
 import pandas as pd
@@ -26,9 +27,11 @@ FROG_MAP = {
     "Response Time": "response_time",
 }
 
+
 def is_frog_headers(columns) -> bool:
     cols = {str(c).strip() for c in columns}
     return "Address" in cols or ({"Status Code", "Title 1"} <= cols)
+
 
 def frog_rename_map(columns) -> dict:
     """Original column name -> internal name, exactly as normalize_frog applies it.

@@ -1,4 +1,5 @@
 """Brighter glass dark theme + RTL-friendly layout helpers."""
+
 from __future__ import annotations
 
 import streamlit as st
@@ -7,8 +8,10 @@ import streamlit as st
 def get_theme_mode() -> str:
     return st.session_state.get("theme_mode", "dark")
 
+
 def set_theme_mode(mode: str) -> None:
     st.session_state["theme_mode"] = mode if mode in ("dark", "light") else "dark"
+
 
 def inject_theme() -> None:
     dark = get_theme_mode() != "light"

@@ -7,6 +7,7 @@ import system_health
 
 router = APIRouter(tags=["health"])
 
+
 @router.get("/health")
 def health():
     db.init()

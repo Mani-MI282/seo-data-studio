@@ -6,6 +6,7 @@ import services.db as db
 
 router = APIRouter(tags=["tasks"])
 
+
 @router.get("/projects/{project_id}/tasks")
 def list_tasks(project_id: int):
     db.init()

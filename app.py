@@ -3,6 +3,7 @@ SEO Data Studio — main Streamlit application
 Phase 1: professional UI shell, theme, grouped nav, dashboard cards
 All previous analysis / ingest / export capabilities preserved.
 """
+
 from __future__ import annotations
 
 import io
@@ -95,6 +96,7 @@ try:
     for sch in scheduler.due_schedules():
         if sch.get("project_id") == project_id:
             from crawler.worker import start_job as _sj
+
             _jid = _sj(
                 project_id,
                 {
@@ -129,9 +131,7 @@ snaps = db.query(
     (project_id,),
 )
 ids = [r["id"] for r in snaps]
-labels = {
-    r["id"]: f"{r['name']} | {r['kind']} | {r['created']} | #{r['id']}" for r in snaps
-}
+labels = {r["id"]: f"{r['name']} | {r['kind']} | {r['created']} | #{r['id']}" for r in snaps}
 
 
 def pick(label: str = "داده", key: str | None = None):
@@ -162,6 +162,7 @@ _job_hint = ""
 _active_job = None
 try:
     from crawler.worker import get_job, list_jobs
+
     jobs = list_jobs(project_id, limit=5)
     for j in jobs:
         if j.get("status") in ("running", "queued", "cancelling"):
@@ -199,7 +200,7 @@ with st.expander("جست‌وجوی سراسری در پروژه", expanded=Fals
             if q in blob:
                 hits.append({"نوع": "یادداشت", "عنوان": n.get("title"), "جزئیات": (n.get("body") or "")[:120]})
         for s in snaps[:30]:
-            if q in str(s.get("name","")).lower() or q in str(s.get("kind","")).lower():
+            if q in str(s.get("name", "")).lower() or q in str(s.get("kind", "")).lower():
                 hits.append({"نوع": "snapshot", "عنوان": s.get("name"), "جزئیات": s.get("kind")})
         # latest crawl titles
         try:
@@ -214,11 +215,13 @@ with st.expander("جست‌وجوی سراسری در پروژه", expanded=Fals
                     for _, row in df.head(500).iterrows():
                         blob = " ".join(str(row.get(c, "")) for c in cols).lower()
                         if q in blob:
-                            hits.append({
-                                "نوع": "صفحه",
-                                "عنوان": str(row.get("title") or "")[:80],
-                                "جزئیات": str(row.get("url") or "")[:120],
-                            })
+                            hits.append(
+                                {
+                                    "نوع": "صفحه",
+                                    "عنوان": str(row.get("title") or "")[:80],
+                                    "جزئیات": str(row.get("url") or "")[:120],
+                                }
+                            )
                             if len(hits) >= 40:
                                 break
                     break
@@ -242,7 +245,6 @@ if nav == "dashboard":
             if st.button("خواندم"):
                 notifications.mark_all_read(project_id)
                 st.rerun()
-
 
     n_snaps = len(snaps)
     n_tasks = len(db.records(project_id, "task"))
@@ -291,7 +293,7 @@ if nav == "dashboard":
         )
 
     st.markdown("")
-    
+
     # Health from latest crawl snapshot
     health = None
     for s in snaps:
@@ -308,7 +310,9 @@ if nav == "dashboard":
         with st.expander("جزئیات امتیاز و کسری‌ها"):
             st.caption(health.get("formula", ""))
             for name, sec in (health.get("sections") or {}).items():
-                st.write(f"**{name}**: {sec.get('score')} (وزن {sec.get('weight')}) — {'قابل ارزیابی' if sec.get('evaluable') else 'داده ناکافی'}")
+                st.write(
+                    f"**{name}**: {sec.get('score')} (وزن {sec.get('weight')}) — {'قابل ارزیابی' if sec.get('evaluable') else 'داده ناکافی'}"
+                )
             if health.get("deductions"):
                 st.dataframe(pd.DataFrame(health["deductions"]), use_container_width=True, hide_index=True)
 
@@ -316,11 +320,17 @@ if nav == "dashboard":
     if n_tasks:
         _actions.append({"title": "پیگیری وظایف باز", "detail": f"{n_tasks} تسک در صف کار", "tone": "info"})
     if broken_count:
-        _actions.append({"title": "رفع خطاهای ۴xx / شکسته", "detail": f"{broken_count} مورد شناسایی‌شده", "tone": "danger"})
+        _actions.append(
+            {"title": "رفع خطاهای ۴xx / شکسته", "detail": f"{broken_count} مورد شناسایی‌شده", "tone": "danger"}
+        )
     if n_snaps == 0:
-        _actions.append({"title": "اولین خزش یا ورود داده", "detail": "از بخش خزشگر یا مرکز ورود داده شروع کنید", "tone": "warning"})
+        _actions.append(
+            {"title": "اولین خزش یا ورود داده", "detail": "از بخش خزشگر یا مرکز ورود داده شروع کنید", "tone": "warning"}
+        )
     elif not _actions:
-        _actions.append({"title": "بررسی گزارش مدیریتی", "detail": "از بخش گزارش، خروجی Word/RAG بسازید", "tone": "info"})
+        _actions.append(
+            {"title": "بررسی گزارش مدیریتی", "detail": "از بخش گزارش، خروجی Word/RAG بسازید", "tone": "info"}
+        )
     if len(_actions) < 3 and n_snaps:
         _actions.append({"title": "مقایسه با خزش قبلی", "detail": "تغییر title و URLهای جدید/حذف‌شده", "tone": "info"})
     page_title("اقدامات اولویت‌دار")
@@ -369,7 +379,6 @@ if nav == "dashboard":
             if st.form_submit_button("ثبت در War Log") and wt.strip():
                 war_log.add_entry(project_id, wt.strip(), wb.strip(), db.add_record)
                 st.rerun()
-
 
     col_a, col_b = st.columns([2, 1])
     with col_a:
@@ -466,9 +475,7 @@ elif nav == "ingest":
             with st.container(border=True):
                 ext = f.name.lower().rsplit(".", 1)[-1] if "." in f.name else ""
                 if ext in ("dbseospider", "seospider", "spider"):
-                    st.error(
-                        "این فایل پروژه Screaming Frog است. از Bulk Export خروجی CSV/Excel بگیرید."
-                    )
+                    st.error("این فایل پروژه Screaming Frog است. از Bulk Export خروجی CSV/Excel بگیرید.")
                     continue
                 st.markdown(f"**📄 {f.name}** · {len(f.getvalue()):,} بایت")
                 digest = ingest.file_hash(f.getvalue())
@@ -485,8 +492,7 @@ elif nav == "ingest":
                 dup = ingest.find_duplicate_snapshot(project_id, digest, db.query)
                 if dup:
                     st.warning(
-                        f"این محتوا قبلاً در Snapshot #{dup['id']} "
-                        f"({dup['name']} · {dup['created']}) ثبت شده."
+                        f"این محتوا قبلاً در Snapshot #{dup['id']} " f"({dup['name']} · {dup['created']}) ثبت شده."
                     )
                     force = st.checkbox(
                         "می‌خواهم دوباره ثبت کنم (نسخه جدید)",
@@ -572,10 +578,7 @@ elif nav == "ingest":
                             )
                         st.session_state["ingest_saved_hashes"].add(digest)
                         progress.progress(100, text="تمام")
-                        st.success(
-                            f"Snapshot #{sid} ذخیره شد. "
-                            "فایل را از آپلودر بردارید تا پیام تکرار نیاید."
-                        )
+                        st.success(f"Snapshot #{sid} ذخیره شد. " "فایل را از آپلودر بردارید تا پیام تکرار نیاید.")
                         st.rerun()
                     else:
                         progress.progress(100, text="منتظر تأیید شما برای ثبت")
@@ -595,15 +598,14 @@ elif nav == "crawler":
     render_header("Site Crawler", "پیشرفت زنده · مراحل اجرا · نمودار نتایج", "فعال")
     st.caption("خزش در پس‌زمینه اجرا می‌شود. فقط روی سایت‌هایی که اجازه دارید.")
 
-    tab_run, tab_jobs, tab_patterns, tab_graph = st.tabs(
-        ["اجرای خزش", "صف و وضعیت", "الگوی استخراج", "گراف لینک"]
-    )
+    tab_run, tab_jobs, tab_patterns, tab_graph = st.tabs(["اجرای خزش", "صف و وضعیت", "الگوی استخراج", "گراف لینک"])
 
     # ---- patterns ----
     with tab_patterns:
         st.markdown("### الگوهای CSS / XPath / JSON-LD")
         if st.button("بارگذاری قالب فروشگاهی پیش‌فرض", key="load_shop_tpl"):
             from crawler.patterns import SHOP_TEMPLATE
+
             for pat in SHOP_TEMPLATE:
                 db.add_record(project_id, "extract_pattern", pat)
             st.rerun()
@@ -714,10 +716,7 @@ elif nav == "crawler":
         # Completed → charts + table + auto-save once
         if status == "completed" and detail.get("result_pages"):
             pages_df = pd.DataFrame(detail["result_pages"])
-            st.success(
-                f"خزش تمام شد — {detail.get('stopped_reason')} · "
-                f"آمار: {detail.get('stats')}"
-            )
+            st.success(f"خزش تمام شد — {detail.get('stopped_reason')} · " f"آمار: {detail.get('stats')}")
 
             # Auto-save snapshot once per job
             saved_key = f"crawl_saved_{jid}"
@@ -746,6 +745,7 @@ elif nav == "crawler":
             n = len(pages_df)
             if "status" in pages_df.columns:
                 from ingest import num as _num
+
                 stt = _num(pages_df["status"])
                 ok = int((stt.between(200, 399)).sum())
                 bad = int((stt >= 400).sum())
@@ -757,9 +757,7 @@ elif nav == "crawler":
                 else 0
             )
             miss_h1 = (
-                int(pages_df["h1"].astype(str).str.strip().isin(["", "nan"]).sum())
-                if "h1" in pages_df.columns
-                else 0
+                int(pages_df["h1"].astype(str).str.strip().isin(["", "nan"]).sum()) if "h1" in pages_df.columns else 0
             )
             g1.metric("صفحات", n)
             g2.metric("موفق (۲xx–۳xx)", ok)
@@ -768,19 +766,12 @@ elif nav == "crawler":
 
             if "status" in pages_df.columns:
                 st.markdown("**توزیع Status Code**")
-                vc = (
-                    pages_df.assign(status=_num(pages_df["status"]))
-                    .groupby("status")
-                    .size()
-                    .reset_index(name="count")
-                )
+                vc = pages_df.assign(status=_num(pages_df["status"])).groupby("status").size().reset_index(name="count")
                 st.bar_chart(vc.set_index("status"))
 
             if "word_count" in pages_df.columns:
                 st.markdown("**توزیع تعداد کلمات**")
-                st.bar_chart(
-                    pages_df.assign(word_count=_num(pages_df["word_count"]))["word_count"].clip(0, 2000)
-                )
+                st.bar_chart(pages_df.assign(word_count=_num(pages_df["word_count"]))["word_count"].clip(0, 2000))
 
             custom_cols = [c for c in pages_df.columns if str(c).startswith("custom:")]
             if custom_cols:
@@ -885,9 +876,7 @@ elif nav == "crawler":
             st.info("jobی ثبت نشده.")
         for j in jobs:
             with st.container(border=True):
-                st.markdown(
-                    f"**`{j['id']}`** · **{j['status']}** · done={j.get('done')} · {j.get('start_url','')}"
-                )
+                st.markdown(f"**`{j['id']}`** · **{j['status']}** · done={j.get('done')} · {j.get('start_url','')}")
                 if st.button("نمایش جزئیات", key=f"show_{j['id']}"):
                     st.session_state["active_crawl_job"] = j["id"]
                     st.rerun()
@@ -901,9 +890,7 @@ elif nav == "crawler":
             ls = st.selectbox(
                 "Snapshot لینک",
                 [s["id"] for s in link_snaps],
-                format_func=lambda i: next(
-                    f"{x['name']} #{x['id']}" for x in link_snaps if x["id"] == i
-                ),
+                format_func=lambda i: next(f"{x['name']} #{x['id']}" for x in link_snaps if x["id"] == i),
             )
             ldf = db.load_snapshot(ls)
             summary = summarize_links(ldf)
@@ -943,13 +930,7 @@ elif nav == "analyze":
         with st.expander(f"{name} — {len(t)}", expanded=True):
             st.dataframe(t, use_container_width=True)
     if kind == "gsc" and "clicks" in d.columns and "url" in d.columns:
-        chart = (
-            d.assign(clicks=ingest.num(d.clicks))
-            .groupby("url")
-            .clicks.sum()
-            .sort_values(ascending=False)
-            .head(20)
-        )
+        chart = d.assign(clicks=ingest.num(d.clicks)).groupby("url").clicks.sum().sort_values(ascending=False).head(20)
         st.bar_chart(chart)
     downloads(tables)
     if kind == "crawl":
@@ -961,9 +942,7 @@ elif nav == "analyze":
         st.caption(f"{len(filtered)} ردیف")
         st.dataframe(filtered.head(100), use_container_width=True)
         if st.button("ساخت تسک از نتایج فیلتر (حداکثر ۵۰)"):
-            n = filters_tasks.create_tasks_from_filter(
-                project_id, d, fk, db.add_record, db.records(project_id, "task")
-            )
+            n = filters_tasks.create_tasks_from_filter(project_id, d, fk, db.add_record, db.records(project_id, "task"))
             notifications.add(project_id, "تسک ساخته شد", f"{n} تسک از فیلتر {flabels[fk]}", "success")
             st.success(f"{n} تسک ایجاد شد")
             st.rerun()
@@ -971,6 +950,7 @@ elif nav == "analyze":
         if "depth" in d.columns:
             st.markdown("### نقشه عمق سایت")
             from ingest import num as _num
+
             depth_vc = d.assign(depth=_num(d.depth)).groupby("depth").size()
             st.bar_chart(depth_vc)
 
@@ -1069,13 +1049,22 @@ elif nav == "url_dossier":
     render_header("پرونده URL", "همه داده‌های مرتبط با یک آدرس", "فعال")
     with st.expander("Money Map — ارزش URL"):
         mu = st.text_input("URL برچسب", key="mm_url")
-        mt = st.selectbox("برچسب", ["money", "support", "dead", "risk"], format_func=lambda x: money_map.LABELS.get(x, x), key="mm_tag")
+        mt = st.selectbox(
+            "برچسب",
+            ["money", "support", "dead", "risk"],
+            format_func=lambda x: money_map.LABELS.get(x, x),
+            key="mm_tag",
+        )
         if st.button("ثبت برچسب") and mu.strip():
             money_map.set_tag(project_id, mu.strip(), mt, db.add_record)
             st.success("ثبت شد")
         tags = money_map.as_dict(db.records, project_id)
         if tags:
-            st.dataframe(pd.DataFrame([{"url": k, "tag": v} for k, v in list(tags.items())[:50]]), use_container_width=True, hide_index=True)
+            st.dataframe(
+                pd.DataFrame([{"url": k, "tag": v} for k, v in list(tags.items())[:50]]),
+                use_container_width=True,
+                hide_index=True,
+            )
     url = st.text_input("URL دقیق صفحه")
     found = False
     if url:
@@ -1097,7 +1086,7 @@ elif nav == "url_dossier":
             for r in db.records(project_id, kind):
                 if r.get("url") == url:
                     st.write(r)
-        
+
         # پرونده غنی از آخرین خزش
         st.markdown("### پرونده غنی (از داده crawl)")
         for s in snaps:
@@ -1114,9 +1103,21 @@ elif nav == "url_dossier":
             row = hit.iloc[0]
             t1, t2, t3 = st.tabs(["فنی", "محتوا", "لینک/رسانه"])
             with t1:
-                st.write({k: row.get(k) for k in ["status", "canonical", "robots_meta", "content_type", "response_ms", "depth"] if k in hit.columns})
+                st.write(
+                    {
+                        k: row.get(k)
+                        for k in ["status", "canonical", "robots_meta", "content_type", "response_ms", "depth"]
+                        if k in hit.columns
+                    }
+                )
             with t2:
-                st.write({k: row.get(k) for k in ["title", "meta", "h1", "h2", "h3", "word_count", "schema_types"] if k in hit.columns})
+                st.write(
+                    {
+                        k: row.get(k)
+                        for k in ["title", "meta", "h1", "h2", "h3", "word_count", "schema_types"]
+                        if k in hit.columns
+                    }
+                )
             with t3:
                 st.write({k: row.get(k) for k in ["internal_links", "external_links", "images"] if k in hit.columns})
             break
@@ -1230,9 +1231,7 @@ elif nav == "reports":
     c1, c2 = st.columns(2)
     with c1:
         if st.button("ساخت / به‌روز کردن بسته RAG این پروژه", type="primary"):
-            manifest = rag_export.build_rag_package(
-                project, db.load_snapshot, snaps, db.records, out_dir
-            )
+            manifest = rag_export.build_rag_package(project, db.load_snapshot, snaps, db.records, out_dir)
             notifications.add(
                 project_id,
                 "بسته RAG آماده شد",
@@ -1276,6 +1275,7 @@ elif nav == "reports":
         if st.session_state.get("openai_api_key"):
             if st.button("پاسخ با AI روی همین context"):
                 import ai_optional
+
                 ctx = rag_retrieve.format_context(hits)
                 prompt_issues = [
                     {
@@ -1287,9 +1287,7 @@ elif nav == "reports":
                     for h in hits
                 ]
                 with st.spinner("ارسال context بازیابی‌شده به API…"):
-                    ans = ai_optional.explain_issues(
-                        prompt_issues, st.session_state["openai_api_key"]
-                    )
+                    ans = ai_optional.explain_issues(prompt_issues, st.session_state["openai_api_key"])
                 st.markdown(ans)
         else:
             st.caption("برای پاسخ generative، در تنظیمات API Key بگذارید. بازیابی بالا بدون کلید کار می‌کند.")
@@ -1321,7 +1319,6 @@ elif nav == "reports":
             st.info("نتیجه‌ای نیست — اول vectors را بسازید.")
         else:
             st.markdown(rag_retrieve.answer_extractive(vq, hits))
-
 
     if ids:
         sid = pick()
@@ -1401,6 +1398,7 @@ elif nav == "settings":
     st.markdown("### سیستم")
     st.write(f"پروژه‌ها: **{len(projects)}** · Snapshot این پروژه: **{len(snaps)}**")
     from crawler.worker import redis_status as _redis_status
+
     rs = _redis_status()
     st.markdown("### صف Redis / Worker")
     st.write(("✅ " if rs["enabled"] else "ℹ️ ") + rs["detail"])
@@ -1412,7 +1410,12 @@ elif nav == "settings":
     with st.form("notify_settings_form"):
         my_email = st.text_input("ایمیل شما (فرستنده و گیرنده)", value=ns.get("smtp_to") or ns.get("smtp_user") or "")
         provider = st.selectbox("سرویس", ["Gmail", "Outlook", "Yahoo", "سایر"], index=0)
-        app_pass = st.text_input("رمز / App Password", value="", type="password", help="رمز عادی جیمیل معمولاً کار نمی‌کند؛ App Password لازم است")
+        app_pass = st.text_input(
+            "رمز / App Password",
+            value="",
+            type="password",
+            help="رمز عادی جیمیل معمولاً کار نمی‌کند؛ App Password لازم است",
+        )
         en_mail = st.checkbox("ارسال ایمیل بعد از خزش فعال", value=bool(ns.get("enable_email", True)))
         save_n = st.form_submit_button("ذخیره")
         test_n = st.form_submit_button("بفرست تست")
@@ -1470,15 +1473,19 @@ elif nav == "settings":
         code = st.number_input("کد", 301, 308, 301)
         st_status = st.selectbox("وضعیت", url_migration.STATUSES)
         if st.form_submit_button("ثبت ردیف") and s_url.strip() and t_url.strip():
-            db.add_record(project_id, "url_migration", url_migration.make_row(s_url.strip(), t_url.strip(), int(code), st_status))
+            db.add_record(
+                project_id, "url_migration", url_migration.make_row(s_url.strip(), t_url.strip(), int(code), st_status)
+            )
             st.rerun()
     migs = db.records(project_id, "url_migration")
     if migs:
-        st.dataframe(pd.DataFrame(migs)[["source","target","code","status"]], use_container_width=True, hide_index=True)
+        st.dataframe(
+            pd.DataFrame(migs)[["source", "target", "code", "status"]], use_container_width=True, hide_index=True
+        )
         st.caption(str(url_migration.progress(migs)))
 
     st.markdown("### گزارش ۱۵ دقیقه‌ای / تیکت دولوپر")
-    has_crawl = any(s.get("kind")=="crawl" for s in snaps)
+    has_crawl = any(s.get("kind") == "crawl" for s in snaps)
     open_tasks = len(db.records(project_id, "task"))
     has_war = bool(db.records(project_id, "war_log"))
     rd = report_brief.readiness(has_crawl, open_tasks, has_war)
@@ -1492,20 +1499,23 @@ elif nav == "settings":
     # sample tickets from open tasks
     tlist = []
     for t in db.records(project_id, "task")[:20]:
-        tlist.append(tickets.ticket_from_row(t.get("url") or "", t.get("title") or "seo-task", t.get("priority") or "بالا"))
+        tlist.append(
+            tickets.ticket_from_row(t.get("url") or "", t.get("title") or "seo-task", t.get("priority") or "بالا")
+        )
     if tlist and st.button("دانلود تیکت‌های دولوپر (Markdown)"):
         st.download_button("tickets.md", tickets.to_markdown(tlist).encode("utf-8"), "tickets.md", key="dl_tix")
 
-
     st.markdown("### زمان‌بندی خزش")
-
-
 
     _dom = (project.get("domain") or "").strip()
     if _dom and not _dom.startswith("http"):
         _dom = "https://" + _dom.lstrip("/")
     sched_url = st.text_input("URL زمان‌بندی", value=_dom or "https://example.com", key="sched_url")
-    cadence = st.selectbox("دوره", ["weekly", "daily", "monthly"], format_func=lambda x: {"weekly":"هفتگی","daily":"روزانه","monthly":"ماهانه"}[x])
+    cadence = st.selectbox(
+        "دوره",
+        ["weekly", "daily", "monthly"],
+        format_func=lambda x: {"weekly": "هفتگی", "daily": "روزانه", "monthly": "ماهانه"}[x],
+    )
     smp = st.number_input("حداکثر صفحه زمان‌بندی", 1, 200, 30)
     if st.button("ذخیره زمان‌بندی"):
         row = scheduler.upsert(project_id, sched_url.strip(), cadence, int(smp), True)
@@ -1518,7 +1528,9 @@ elif nav == "settings":
         notifications.mark_all_read(project_id)
         st.rerun()
     for n in notes[:15]:
-        st.write(f"{'🆕' if not n.get('read') else '✓'} **{n.get('title')}** — {n.get('body','')[:120]} · {n.get('created')}")
+        st.write(
+            f"{'🆕' if not n.get('read') else '✓'} **{n.get('title')}** — {n.get('body','')[:120]} · {n.get('created')}"
+        )
 
     st.markdown("### هوش مصنوعی اختیاری")
 
@@ -1532,6 +1544,7 @@ elif nav == "settings":
         crawl_ids = [s["id"] for s in snaps if s["kind"] == "crawl"]
         if crawl_ids and st.button("توضیح مسائل آخرین خزش با AI"):
             import ai_optional
+
             d = db.load_snapshot(crawl_ids[0])
             tables = analyze.analyze(d, "crawl")
             issues = tables.get("موارد بررسی")
@@ -1545,6 +1558,7 @@ elif nav == "settings":
 else:
     render_header(label_for(nav), "این بخش در نقشه راه است", "به‌زودی", "warning")
     empty_state(f"صفحه «{label_for(nav)}» هنوز فعال نشده است.")
+
 
 # Fixed job dock. While a job runs, only this fragment re-executes (every ~1.2s);
 # the rest of the page (uploads, DB queries) is not re-run on each tick.

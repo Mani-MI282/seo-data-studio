@@ -1,4 +1,5 @@
 """Lightweight crawl schedules stored in data/schedules.json (checked on UI load)."""
+
 from __future__ import annotations
 
 import json

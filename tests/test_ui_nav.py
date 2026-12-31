@@ -1,4 +1,5 @@
 """Navigation structure tests."""
+
 import sys
 from pathlib import Path
 

@@ -1,4 +1,5 @@
 """SEO health score (0–100) from crawl / issue tables — transparent formula."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -42,10 +43,14 @@ def score_from_crawl(df: pd.DataFrame) -> dict[str, Any]:
         rate = _pct(err4, n)
         tech_score -= min(40, rate * 1.2)
         if err4:
-            deductions.append({"section": "فنی", "reason": f"خطای HTTP ≥400: {err4}", "penalty": round(min(40, rate * 1.2), 1)})
+            deductions.append(
+                {"section": "فنی", "reason": f"خطای HTTP ≥400: {err4}", "penalty": round(min(40, rate * 1.2), 1)}
+            )
         if err5:
             tech_score -= min(15, _pct(err5, n))
-            deductions.append({"section": "فنی", "reason": f"خطای 5xx: {err5}", "penalty": round(min(15, _pct(err5, n)), 1)})
+            deductions.append(
+                {"section": "فنی", "reason": f"خطای 5xx: {err5}", "penalty": round(min(15, _pct(err5, n)), 1)}
+            )
         sections["فنی"] = {"score": round(max(0, tech_score), 1), "weight": 40, "evaluable": True}
     else:
         sections["فنی"] = {"score": None, "weight": 40, "evaluable": False}
@@ -72,7 +77,9 @@ def score_from_crawl(df: pd.DataFrame) -> dict[str, Any]:
             if dup:
                 p = min(12, _pct(dup, n) * 0.3)
                 content_score -= p
-                deductions.append({"section": "محتوا", "reason": f"{label.replace('خالی','تکراری')}: {dup}", "penalty": round(p, 1)})
+                deductions.append(
+                    {"section": "محتوا", "reason": f"{label.replace('خالی','تکراری')}: {dup}", "penalty": round(p, 1)}
+                )
     if "word_count" in df.columns:
         content_ok = True
         thin = int((num(df["word_count"]) < 50).sum())
@@ -96,7 +103,13 @@ def score_from_crawl(df: pd.DataFrame) -> dict[str, Any]:
         if zero_in and n > 1:
             p = min(20, _pct(zero_in, n) * 0.25)
             link_score -= p
-            deductions.append({"section": "لینک", "reason": f"صفحات بدون لینک خروجی داخلی مشاهده‌شده: {zero_in}", "penalty": round(p, 1)})
+            deductions.append(
+                {
+                    "section": "لینک",
+                    "reason": f"صفحات بدون لینک خروجی داخلی مشاهده‌شده: {zero_in}",
+                    "penalty": round(p, 1),
+                }
+            )
     if "depth" in df.columns:
         link_ok = True
         deep = int((num(df["depth"]) > 4).sum())

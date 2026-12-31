@@ -1,4 +1,5 @@
 """Local system health checks — free, no external SaaS."""
+
 from __future__ import annotations
 
 import os
@@ -17,6 +18,7 @@ def check(data_dir: Path) -> list[dict]:
     rows.append({"item": "تنظیم اعلان", "ok": smtp, "detail": "فایل/env" if smtp else "تنظیم نشده"})
     try:
         import redis  # noqa
+
         rows.append({"item": "بسته redis", "ok": True, "detail": "نصب است (اختیاری)"})
     except Exception:
         rows.append({"item": "بسته redis", "ok": True, "detail": "نصب نیست — thread worker"})
