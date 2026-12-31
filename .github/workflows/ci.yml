@@ -16,7 +16,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
-      - name: Ruff
-        run: ruff check api cli.py domain services --ignore E501 || true
+      # Advisory: the existing code has style debt. The failure is shown as a
+      # warning on the job, but it does not block merges.
+      - name: Ruff (advisory)
+        continue-on-error: true
+        run: ruff check api cli.py domain services --ignore E501
+      # Blocking: a single pytest run, no fallback re-run that could hide a failure.
       - name: Pytest
-        run: python -m pytest tests/ -q --cov=api --cov=domain --cov=services --cov-report=term-missing || python -m pytest tests/ -q
+        run: python -m pytest tests/ -q --cov=api --cov=domain --cov=services --cov-report=term-missing
