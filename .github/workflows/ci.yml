@@ -16,17 +16,20 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
-      # Advisory: the existing code has style debt. Shown as a warning, does not block.
-      - name: Ruff (advisory)
-        continue-on-error: true
-        run: ruff check api cli.py domain services --ignore E501
+      # Blocking: lint rules are set in ruff.toml; the repo is clean against them.
+      - name: Ruff
+        run: ruff check .
+      # Blocking: formatting is set in pyproject.toml (black, line length 120).
+      - name: Black
+        run: black --check .
       # Advisory: type checks on the security-sensitive modules.
       - name: Mypy (advisory, security modules)
         continue-on-error: true
         run: mypy services/url_guard.py services/paths.py --ignore-missing-imports
       # Blocking: one pytest run, with a per-test timeout so a hung network call cannot stall CI.
+      # Blocking: coverage floor 50% (measured 57% on these packages). Raise it as tests grow.
       - name: Pytest
-        run: python -m pytest tests/ -q --timeout=120 --cov=api --cov=domain --cov=services --cov-report=term-missing
+        run: python -m pytest tests/ -q --timeout=120 --cov=api --cov=domain --cov=services --cov-report=term-missing --cov-fail-under=50
 
   security:
     runs-on: ubuntu-latest
@@ -69,3 +72,14 @@ jobs:
           image-ref: seo-data-studio:ci
           severity: CRITICAL,HIGH
           exit-code: "0"
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # scan the whole history, not only the last commit
+      # Blocking: a leaked token in any commit fails the build.
+      - uses: gitleaks/gitleaks-action@v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
