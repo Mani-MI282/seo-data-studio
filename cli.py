@@ -92,13 +92,5 @@ def tickets_cmd(
         typer.echo(md)
 
 
-@app.command("serve-api")
-def serve_api(host: str = "0.0.0.0", port: int = 8000):
-    """Run FastAPI with uvicorn."""
-    import uvicorn
-
-    uvicorn.run("api.main:app", host=host, port=port, reload=False)
-
-
 if __name__ == "__main__":
     app()

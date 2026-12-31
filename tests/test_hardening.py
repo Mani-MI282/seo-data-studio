@@ -7,7 +7,6 @@ import threading
 import pandas as pd
 import pytest
 import requests
-from fastapi.testclient import TestClient
 
 from services.paths import DATA_DIR
 
@@ -45,21 +44,6 @@ def test_snapshot_round_trip_and_missing_snapshot_message():
     assert back["url"].tolist() == ["https://a.test/"]
     with pytest.raises(ValueError, match="پیدا نشد"):
         db.load_snapshot(999999)
-
-
-# --- CORS --------------------------------------------------------------------
-
-
-def test_cors_rejects_foreign_origin_and_never_allows_credentials():
-    from api.main import app
-
-    with TestClient(app) as client:
-        evil = client.get("/health", headers={"Origin": "https://evil.example"})
-        assert evil.headers.get("access-control-allow-origin") is None
-        assert "access-control-allow-credentials" not in evil.headers
-
-        ok = client.get("/health", headers={"Origin": "http://localhost:8502"})
-        assert ok.headers.get("access-control-allow-origin") == "http://localhost:8502"
 
 
 # --- SSRF guard --------------------------------------------------------------

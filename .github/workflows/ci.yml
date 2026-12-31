@@ -29,7 +29,7 @@ jobs:
       # Blocking: one pytest run, with a per-test timeout so a hung network call cannot stall CI.
       # Blocking: coverage floor 50% (measured 57% on these packages). Raise it as tests grow.
       - name: Pytest
-        run: python -m pytest tests/ -q --timeout=120 --cov=api --cov=domain --cov=services --cov-report=term-missing --cov-fail-under=50
+        run: python -m pytest tests/ -q --timeout=120 --cov=domain --cov=services --cov-report=term-missing --cov-fail-under=50
 
   security:
     runs-on: ubuntu-latest
@@ -51,7 +51,7 @@ jobs:
       # urlopen to a fixed https URL).
       - name: Bandit (advisory)
         continue-on-error: true
-        run: bandit -q -r api services domain crawler -x tests
+        run: bandit -q -r services domain crawler -x tests
 
   docker:
     runs-on: ubuntu-latest

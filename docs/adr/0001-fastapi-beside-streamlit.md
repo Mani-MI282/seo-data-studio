@@ -1,6 +1,6 @@
 # ADR-0001: FastAPI کنار Streamlit
 
-- وضعیت: accepted
+- وضعیت: superseded by ADR-0002 (API حذف شد)
 - تاریخ: 2026-12-29
 
 ## زمینه
