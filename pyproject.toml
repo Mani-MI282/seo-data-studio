@@ -1,0 +1,4 @@
+# Formatter settings (black). Lint settings live in ruff.toml.
+[tool.black]
+line-length = 120
+target-version = ["py312"]

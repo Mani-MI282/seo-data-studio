@@ -113,7 +113,5 @@ def add_record(p, kind, payload):
 def records(p, kind):
     return [
         dict(id=r["id"], created=r["created"], **json.loads(r["payload"]))
-        for r in query(
-            "SELECT * FROM records WHERE project=? AND kind=? ORDER BY id DESC", (p, kind)
-        )
+        for r in query("SELECT * FROM records WHERE project=? AND kind=? ORDER BY id DESC", (p, kind))
     ]

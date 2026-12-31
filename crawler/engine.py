@@ -9,19 +9,21 @@ Polite HTML site crawler for SEO Data Studio.
 - Optional sitemap seed URLs
 - No IP rotation / no CAPTCHA bypass — responsible crawl only
 """
+
 from __future__ import annotations
 
+import json
 import re
 import time
-from defusedxml import ElementTree as ET  # safe parsing of untrusted sitemaps
 from collections import deque
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field
 from typing import Callable, Optional
-from urllib.parse import urljoin, urlparse, urldefrag, urlsplit, urlunparse
+from urllib.parse import urldefrag, urljoin, urlparse, urlsplit, urlunparse
 from urllib.robotparser import RobotFileParser
 
 import requests
 from bs4 import BeautifulSoup
+from defusedxml import ElementTree as ET  # safe parsing of untrusted sitemaps
 from requests.adapters import HTTPAdapter
 
 from services.url_guard import assert_public_url
@@ -224,7 +226,6 @@ def _match_patterns(url: str, include: str, exclude: str) -> bool:
     return True
 
 
-
 def _extract_page(
     url: str,
     final_url: str,
@@ -257,6 +258,7 @@ def _extract_page(
         "og_title": 0,
         "twitter_card": "",
         "hreflang_count": 0,
+        "hreflang_map": "",
         "redirect_hops": 0,
         "headers_captured": 0,
         "hdr_hsts": "",
@@ -302,7 +304,13 @@ def _extract_page(
         can = soup.find("link", attrs={"rel": re.compile("canonical", re.I)})
         if can and can.get("href"):
             page["canonical"] = urljoin(final_url, can["href"])
-        page["hreflang_count"] = len(soup.find_all("link", attrs={"rel": re.compile("alternate", re.I), "hreflang": True}))
+        alts = []
+        for link in soup.find_all("link", attrs={"rel": re.compile("alternate", re.I), "hreflang": True}):
+            href = (link.get("href") or "").strip()
+            if href:
+                alts.append([str(link["hreflang"]).strip(), urljoin(final_url, href)])
+        page["hreflang_count"] = len(alts)
+        page["hreflang_map"] = json.dumps(alts, ensure_ascii=False) if alts else ""
 
     for tag in soup(["script", "style", "noscript"]):
         tag.decompose()
@@ -368,6 +376,7 @@ def _extract_page(
     if getattr(cfg, "custom_patterns", None):
         try:
             from crawler.patterns import extract_with_patterns
+
             extra = extract_with_patterns(html, cfg.custom_patterns or [], final_url)
             for k, v in extra.items():
                 page[f"custom:{k}"] = v
@@ -375,7 +384,6 @@ def _extract_page(
             pass
 
     return page, link_rows, image_rows, discovered
-
 
 
 def _fetch_html(
@@ -390,8 +398,10 @@ def _fetch_html(
     assert_public_url(url)
     if render_js:
         try:
-            from playwright.sync_api import sync_playwright
             import time as _t
+
+            from playwright.sync_api import sync_playwright
+
             t0 = _t.time()
             with sync_playwright() as p:
                 browser = p.chromium.launch(headless=True)
@@ -403,7 +413,7 @@ def _fetch_html(
                 browser.close()
             meta = {"redirect_hops": 0, "headers_captured": 0, "hdr_hsts": "", "hdr_csp": "", "hdr_xcto": ""}
             return status, final_url, html, "text/html", (_t.time() - t0) * 1000, meta
-        except Exception as e:
+        except Exception:
             # fallback to HTTP
             pass
     t0 = time.time()
@@ -420,7 +430,6 @@ def _fetch_html(
         "hdr_xcto": resp.headers.get("X-Content-Type-Options", ""),
     }
     return resp.status_code, final_url, html, ctype, elapsed, meta
-
 
 
 def run_crawl(

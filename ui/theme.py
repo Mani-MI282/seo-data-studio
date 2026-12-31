@@ -1,12 +1,17 @@
 """Brighter glass dark theme + RTL-friendly layout helpers."""
+
 from __future__ import annotations
+
 import streamlit as st
+
 
 def get_theme_mode() -> str:
     return st.session_state.get("theme_mode", "dark")
 
+
 def set_theme_mode(mode: str) -> None:
     st.session_state["theme_mode"] = mode if mode in ("dark", "light") else "dark"
+
 
 def inject_theme() -> None:
     dark = get_theme_mode() != "light"
@@ -14,14 +19,14 @@ def inject_theme() -> None:
         bg = "#12121A"
         side = "rgba(24,20,40,0.94)"
         card = "rgba(40,34,64,0.72)"
-        text, muted = "#FAFAFA", "#C4B5FD"
+        text, _ = "#FAFAFA", "#C4B5FD"
         border = "rgba(167,139,250,0.35)"
         input_bg = "rgba(30,26,48,0.9)"
     else:
         bg = "#F5F3FF"
         side = "rgba(30,20,50,0.96)"
         card = "rgba(255,255,255,0.8)"
-        text, muted = "#0F172A", "#6D28D9"
+        text, _ = "#0F172A", "#6D28D9"
         border = "rgba(124,58,237,0.25)"
         input_bg = "#fff"
     css = f"""

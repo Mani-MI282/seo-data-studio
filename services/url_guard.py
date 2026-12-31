@@ -23,12 +23,7 @@ def _is_public(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
         ip = ip.ipv4_mapped
     return not (
-        ip.is_private
-        or ip.is_loopback
-        or ip.is_link_local
-        or ip.is_multicast
-        or ip.is_reserved
-        or ip.is_unspecified
+        ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified
     )
 
 
@@ -59,9 +54,7 @@ def assert_public_url(url: str) -> tuple[str, int, str]:
         except ValueError:
             continue
         if not _is_public(ip):
-            raise UnsafeURLError(
-                f"آدرس {host} به یک شبکه داخلی/محلی اشاره می‌کند و خزش نمی‌شود."
-            )
+            raise UnsafeURLError(f"آدرس {host} به یک شبکه داخلی/محلی اشاره می‌کند و خزش نمی‌شود.")
         if chosen is None:
             chosen = raw
     if chosen is None:

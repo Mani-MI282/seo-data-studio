@@ -1,4 +1,5 @@
 """Telegram + HTML email notifications for SEO Data Studio."""
+
 from __future__ import annotations
 
 import html
@@ -79,9 +80,7 @@ def send_telegram(text: str, settings: Optional[dict] = None) -> dict[str, Any]:
     if not token or not chat_id:
         return {"ok": False, "skipped": True, "reason": "token/chat_id missing"}
     url = f"https://api.telegram.org/bot{token}/sendMessage"
-    body = urllib.parse.urlencode(
-        {"chat_id": chat_id, "text": text[:4000], "disable_web_page_preview": "1"}
-    ).encode()
+    body = urllib.parse.urlencode({"chat_id": chat_id, "text": text[:4000], "disable_web_page_preview": "1"}).encode()
     req = urllib.request.Request(url, data=body, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:

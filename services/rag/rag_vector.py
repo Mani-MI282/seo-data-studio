@@ -7,6 +7,7 @@ Modes:
 
 Vectors stored beside chunks: data/exports/project_N/vectors.json
 """
+
 from __future__ import annotations
 
 import json
@@ -16,7 +17,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Optional
 
-from services.rag.rag_retrieve import load_chunks, _tokens
+from services.rag.rag_retrieve import _tokens, load_chunks
 
 
 def _hash_embed(text: str, dim: int = 384) -> list[float]:
@@ -71,12 +72,30 @@ def build_vectors(
             batch = texts[i : i + batch_size]
             embeds.extend(openai_embed(batch, api_key))
         for c, e in zip(chunks, embeds):
-            vectors.append({"id": c.get("url") or c.get("type"), "type": c.get("type"), "vector": e, "text": c.get("text"), "url": c.get("url"), "meta": {k: c.get(k) for k in ("snapshot_id", "record_id", "project_id")}})
+            vectors.append(
+                {
+                    "id": c.get("url") or c.get("type"),
+                    "type": c.get("type"),
+                    "vector": e,
+                    "text": c.get("text"),
+                    "url": c.get("url"),
+                    "meta": {k: c.get(k) for k in ("snapshot_id", "record_id", "project_id")},
+                }
+            )
         backend = "openai"
     else:
         for c in chunks:
             e = _hash_embed(str(c.get("text") or ""))
-            vectors.append({"id": c.get("url") or c.get("type"), "type": c.get("type"), "vector": e, "text": c.get("text"), "url": c.get("url"), "meta": {k: c.get(k) for k in ("snapshot_id", "record_id", "project_id")}})
+            vectors.append(
+                {
+                    "id": c.get("url") or c.get("type"),
+                    "type": c.get("type"),
+                    "vector": e,
+                    "text": c.get("text"),
+                    "url": c.get("url"),
+                    "meta": {k: c.get(k) for k in ("snapshot_id", "record_id", "project_id")},
+                }
+            )
         backend = "local_hash"
 
     out = {

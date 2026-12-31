@@ -1,11 +1,12 @@
 """UI shell — native Streamlit only (no raw HTML content blocks)."""
+
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Optional
 
 import streamlit as st
 
-from .nav import WORKSPACES, ALL_NAV_IDS, label_for, workspace_for
+from .nav import ALL_NAV_IDS, WORKSPACES, label_for
 from .theme import get_theme_mode, set_theme_mode
 
 
@@ -19,10 +20,7 @@ def render_sidebar(projects, active_project_id, current_nav):
         project_id = active_project_id
         st.caption("پروژه")
         if projects:
-            labels = {
-                r["id"]: f"{r['name']}" + (f" · {r['domain']}" if r.get("domain") else "")
-                for r in projects
-            }
+            labels = {r["id"]: f"{r['name']}" + (f" · {r['domain']}" if r.get("domain") else "") for r in projects}
             ids = [r["id"] for r in projects]
             idx = ids.index(active_project_id) if active_project_id in ids else 0
             project_id = st.selectbox(
@@ -134,7 +132,6 @@ def action_row(items: list[dict]) -> None:
     for i, it in enumerate(items, 1):
         title = str(it.get("title") or "")
         detail = str(it.get("detail") or "")
-        tone = it.get("tone") or "info"
         with st.container(border=True):
             a, b = st.columns([0.1, 0.9])
             with a:

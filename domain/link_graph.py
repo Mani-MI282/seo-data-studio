@@ -1,4 +1,5 @@
 """Lightweight internal-link graph summary (no heavy viz dependency)."""
+
 from __future__ import annotations
 
 from collections import Counter, defaultdict
@@ -26,9 +27,7 @@ def summarize_links(links_df: pd.DataFrame, max_nodes: int = 40) -> dict[str, An
 
     # importance = inlinks
     ranked = sorted(nodes, key=lambda u: in_count[u], reverse=True)[:max_nodes]
-    node_rows = [
-        {"url": u, "inlinks": in_count[u], "outlinks": out_count[u]} for u in ranked
-    ]
+    node_rows = [{"url": u, "inlinks": in_count[u], "outlinks": out_count[u]} for u in ranked]
     top_targets = node_rows[:15]
     top_sources = sorted(
         [{"url": u, "outlinks": out_count[u], "inlinks": in_count[u]} for u in nodes],

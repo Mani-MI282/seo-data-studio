@@ -42,6 +42,7 @@ def backup_cmd(
     """Zip snapshots metadata + records for one project (lightweight)."""
     import io
     import zipfile
+
     import services.db as db
 
     db.init()

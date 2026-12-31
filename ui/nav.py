@@ -1,4 +1,5 @@
 """Navigation — 4 workspaces + tools (professional product shell)."""
+
 from __future__ import annotations
 
 WORKSPACES = [

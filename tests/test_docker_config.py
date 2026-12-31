@@ -22,6 +22,8 @@ def test_entrypoint_is_executable_and_passes_args_through():
         pytest.skip("root branch would chown the real /app/data; covered by manual test")
     out = subprocess.run(
         ["sh", str(script), "sh", "-c", "echo passed-through"],
-        capture_output=True, text=True, check=True,
+        capture_output=True,
+        text=True,
+        check=True,
     )
     assert out.stdout.strip() == "passed-through"

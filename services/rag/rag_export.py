@@ -1,4 +1,5 @@
 """Build project-scoped RAG / proposal package from DB snapshots and records."""
+
 from __future__ import annotations
 
 import json
@@ -127,7 +128,5 @@ def build_rag_package(
         "health": health,
         "files": ["summary.md", "chunks.jsonl", "manifest.json"],
     }
-    (export_dir / "manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    (export_dir / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     return manifest

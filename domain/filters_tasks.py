@@ -1,9 +1,11 @@
 """Ready filters on crawl results + one-click task creation."""
+
 from __future__ import annotations
 
 from typing import Callable
 
 import pandas as pd
+
 from services.ingest import num
 
 FILTERS = {
@@ -15,23 +17,23 @@ FILTERS = {
     "missing_title": {
         "label": "بدون Title",
         "priority": "بالا",
-        "apply": lambda d: d[d["title"].astype(str).str.strip().isin(["", "nan", "None"])]
-        if "title" in d.columns
-        else d.iloc[0:0],
+        "apply": lambda d: (
+            d[d["title"].astype(str).str.strip().isin(["", "nan", "None"])] if "title" in d.columns else d.iloc[0:0]
+        ),
     },
     "missing_h1": {
         "label": "بدون H1",
         "priority": "متوسط",
-        "apply": lambda d: d[d["h1"].astype(str).str.strip().isin(["", "nan", "None"])]
-        if "h1" in d.columns
-        else d.iloc[0:0],
+        "apply": lambda d: (
+            d[d["h1"].astype(str).str.strip().isin(["", "nan", "None"])] if "h1" in d.columns else d.iloc[0:0]
+        ),
     },
     "missing_meta": {
         "label": "بدون Meta Description",
         "priority": "متوسط",
-        "apply": lambda d: d[d["meta"].astype(str).str.strip().isin(["", "nan", "None"])]
-        if "meta" in d.columns
-        else d.iloc[0:0],
+        "apply": lambda d: (
+            d[d["meta"].astype(str).str.strip().isin(["", "nan", "None"])] if "meta" in d.columns else d.iloc[0:0]
+        ),
     },
     "thin_content": {
         "label": "کم‌محتوا (کلمه < ۵۰)",
@@ -70,9 +72,7 @@ def create_tasks_from_filter(
         return 0
     meta = FILTERS[filter_key]
     existing = existing_tasks or []
-    existing_keys = {
-        (str(t.get("url", "")), str(t.get("title", ""))) for t in existing
-    }
+    existing_keys = {(str(t.get("url", "")), str(t.get("title", ""))) for t in existing}
     created = 0
     for _, row in subset.iterrows():
         url = str(row.get("url") or row.get("final_url") or "")

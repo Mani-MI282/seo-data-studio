@@ -1,13 +1,17 @@
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import json
-from rag_vector import build_vectors, vector_search, _cosine, _hash_embed
+
+from rag_vector import _cosine, _hash_embed, build_vectors, vector_search
+
 
 def test_hash_cosine():
     a = _hash_embed("broken link 404")
     b = _hash_embed("404 broken page")
     assert _cosine(a, b) > 0.1
+
 
 def test_build_and_search(tmp_path):
     (tmp_path / "chunks.jsonl").write_text(

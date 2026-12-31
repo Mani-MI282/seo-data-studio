@@ -1,4 +1,5 @@
 """Background crawl worker — thread local OR Redis queue."""
+
 from __future__ import annotations
 
 import json
@@ -8,10 +9,9 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Optional
+from typing import Optional
 
 from crawler.engine import CrawlConfig, run_crawl
-
 from services.paths import DATA_DIR
 
 JOBS_DIR = DATA_DIR / "jobs"

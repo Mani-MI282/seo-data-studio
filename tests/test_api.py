@@ -1,12 +1,15 @@
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi.testclient import TestClient
-from api.main import app
+
 import services.db as db
+from api.main import app
 
 client = TestClient(app)
+
 
 def test_root_and_health():
     r = client.get("/")
@@ -15,6 +18,7 @@ def test_root_and_health():
     h = client.get("/health")
     assert h.status_code == 200
     assert "status" in h.json()
+
 
 def test_create_and_list_project():
     db.init()

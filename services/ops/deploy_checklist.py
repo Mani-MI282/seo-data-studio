@@ -1,4 +1,5 @@
 """Pre-deploy SEO checklist — Pass/Fail items."""
+
 from __future__ import annotations
 
 DEFAULT_ITEMS = [
@@ -13,6 +14,7 @@ DEFAULT_ITEMS = [
     {"id": "auth", "label": "basic auth استیج روی پروداکشن نیست", "group": "ops"},
     {"id": "banner", "label": "بنر staging حذف شده", "group": "ops"},
 ]
+
 
 def score(checks: dict[str, bool]) -> dict:
     total = len(DEFAULT_ITEMS)
